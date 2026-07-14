@@ -1,0 +1,30 @@
+---
+layout: base.njk
+title: Page not found
+description: The page you requested could not be found on spatialvisualization.org. Browse the focus areas to find what you were looking for.
+permalink: /404.html
+eleventyExcludeFromCollections: true
+---
+{% from "icons.njk" import renderIcon %}
+<div class="container">
+  <section class="hero" style="padding-top:clamp(1.5rem,3vw,3rem);">
+    <p style="font-family: var(--font-mono); color: var(--coral); letter-spacing: 0.25em; font-size: var(--fs-sm); text-transform: uppercase; margin:0 0 0.5rem;">Error 404</p>
+    <h1 class="hero__title" style="font-size: var(--fs-2xl);">This page is out of frame</h1>
+    <p class="hero__lede">
+      The URL you followed doesn't match anything we render. Maybe the article was renamed, or the link landed on a stale snapshot. Head back to the home page or jump into one of the focus areas below.
+    </p>
+    <div class="hero__ctas">
+      <a class="btn btn--primary" href="{{ site.url }}/">
+        <span class="btn__icon">{{ renderIcon("home", "icon") }}</span>
+        <span>Home</span>
+      </a>
+      {% for section in collections.sections %}
+        {% set meta = sectionMeta[section.data.section] %}
+        <a class="btn" href="{{ site.url }}{{ section.url }}">
+          <span class="btn__icon">{{ renderIcon(meta.icon if meta else "arrow", "icon") }}</span>
+          <span>{{ (meta.short if meta else section.data.title) }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>

@@ -1,0 +1,85 @@
+{# Reusable inline-SVG icons. Strokes/fills inherit currentColor via .btn__icon / .card__icon / .site-nav__icon. #}
+
+{% macro architecture(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polygon points="12,2 21,7 21,17 12,22 3,17 3,7"/>
+  <polyline points="12,2 12,12"/>
+  <polyline points="3,7 12,12 21,7"/>
+</svg>
+{% endmacro %}
+
+{% macro compute(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="4" y="4" width="16" height="16" rx="2"/>
+  <rect x="9" y="9" width="6" height="6" rx="1"/>
+  <line x1="9" y1="2" x2="9" y2="4"/>
+  <line x1="15" y1="2" x2="15" y2="4"/>
+  <line x1="9" y1="20" x2="9" y2="22"/>
+  <line x1="15" y1="20" x2="15" y2="22"/>
+  <line x1="2" y1="9" x2="4" y2="9"/>
+  <line x1="2" y1="15" x2="4" y2="15"/>
+  <line x1="20" y1="9" x2="22" y2="9"/>
+  <line x1="20" y1="15" x2="22" y2="15"/>
+</svg>
+{% endmacro %}
+
+{% macro integration(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="6" cy="6" r="3"/>
+  <circle cx="18" cy="6" r="3"/>
+  <circle cx="6" cy="18" r="3"/>
+  <circle cx="18" cy="18" r="3"/>
+  <line x1="9" y1="6" x2="15" y2="6"/>
+  <line x1="9" y1="18" x2="15" y2="18"/>
+  <line x1="6" y1="9" x2="6" y2="15"/>
+  <line x1="18" y1="9" x2="18" y2="15"/>
+</svg>
+{% endmacro %}
+
+{% macro home(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 11l9-8 9 8"/>
+  <path d="M5 10v10h14V10"/>
+  <path d="M9 20v-6h6v6"/>
+</svg>
+{% endmacro %}
+
+{% macro gauge(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 15a9 9 0 0 1 18 0"/>
+  <path d="M3 15h2"/>
+  <path d="M19 15h2"/>
+  <path d="M12 15l4-4"/>
+  <circle cx="12" cy="15" r="1.4" fill="currentColor"/>
+</svg>
+{% endmacro %}
+
+{% macro arrow(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <line x1="5" y1="12" x2="19" y2="12"/>
+  <polyline points="13,6 19,12 13,18"/>
+</svg>
+{% endmacro %}
+
+{% macro bullet(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="3" fill="currentColor"/>
+</svg>
+{% endmacro %}
+
+{% macro github(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.31.678.921.678 1.856 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+</svg>
+{% endmacro %}
+
+{% macro renderIcon(name, class) %}
+  {%- if name == "architecture" -%}{{ architecture(class) }}
+  {%- elif name == "compute" -%}{{ compute(class) }}
+  {%- elif name == "integration" -%}{{ integration(class) }}
+  {%- elif name == "gauge" -%}{{ gauge(class) }}
+  {%- elif name == "home" -%}{{ home(class) }}
+  {%- elif name == "arrow" -%}{{ arrow(class) }}
+  {%- else -%}{{ bullet(class) }}
+  {%- endif -%}
+{% endmacro %}

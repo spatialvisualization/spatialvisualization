@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="SpatialVisualization.org">
+  <defs>
+    <linearGradient id="lg-teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c4951"/>
+      <stop offset="100%" stop-color="#156a73"/>
+    </linearGradient>
+    <linearGradient id="lg-coral" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e0644d"/>
+      <stop offset="100%" stop-color="#d99b27"/>
+    </linearGradient>
+    <linearGradient id="lg-violet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6a4a9c"/>
+      <stop offset="100%" stop-color="#4b8b6a"/>
+    </linearGradient>
+    <radialGradient id="lg-spark" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="60%" stop-color="#f3d683"/>
+      <stop offset="100%" stop-color="#e0644d"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Hex grid representing spatial tiling -->
+  <g fill="none" stroke-width="3" stroke-linejoin="round">
+    <!-- Outer hex (teal) -->
+    <polygon points="100,18 168,57 168,143 100,182 32,143 32,57"
+             stroke="url(#lg-teal)" fill="rgba(21,106,115,0.06)"/>
+    <!-- Inner hex (coral) -->
+    <polygon points="100,52 142,76 142,124 100,148 58,124 58,76"
+             stroke="url(#lg-coral)" fill="rgba(243,214,131,0.18)"/>
+  </g>
+
+  <!-- Compute lattice lines -->
+  <g stroke="#156a73" stroke-width="1.4" stroke-linecap="round" opacity="0.55">
+    <line x1="32"  y1="57"  x2="58"  y2="76"/>
+    <line x1="168" y1="57"  x2="142" y2="76"/>
+    <line x1="32"  y1="143" x2="58"  y2="124"/>
+    <line x1="168" y1="143" x2="142" y2="124"/>
+    <line x1="100" y1="18"  x2="100" y2="52"/>
+    <line x1="100" y1="182" x2="100" y2="148"/>
+  </g>
+
+  <!-- GPU data points -->
+  <g>
+    <circle cx="58"  cy="76"  r="5.5" fill="url(#lg-teal)"/>
+    <circle cx="142" cy="76"  r="5.5" fill="url(#lg-violet)"/>
+    <circle cx="142" cy="124" r="5.5" fill="url(#lg-teal)"/>
+    <circle cx="58"  cy="124" r="5.5" fill="url(#lg-coral)"/>
+    <circle cx="100" cy="52"  r="5.5" fill="url(#lg-coral)"/>
+    <circle cx="100" cy="148" r="5.5" fill="url(#lg-violet)"/>
+  </g>
+
+  <!-- Central spark -->
+  <circle cx="100" cy="100" r="22" fill="url(#lg-spark)"/>
+  <circle cx="100" cy="100" r="10" fill="#0c4951"/>
+  <circle cx="100" cy="100" r="3.5" fill="#f3d683"/>
+</svg>

@@ -1,0 +1,85 @@
+---
+layout: base.njk
+---
+{% from "icons.njk" import renderIcon %}
+<div class="container">
+  <section class="hero">
+    <img class="hero__logo" src="/assets/icons/logo.svg" alt="{{ site.shortTitle }} logo" width="220" height="220" decoding="async"/>
+    <h1 class="hero__title">{{ site.title }}</h1>
+    <p class="hero__lede">
+      This site provides clear, production-ready guidance for building high-performance spatial visualization pipelines using WebGPU. It bridges GPU compute for spatial operations &mdash; clustering, filtering, aggregation &mdash; with frontend frameworks like deck.gl and Cesium, and with Python backend data streams.
+    </p>
+    <p class="hero__lede">
+      Every article targets measurable outcomes: reduced frame times, optimized VRAM usage, and reliable cross-browser execution. Engineering teams shipping continental-scale GIS, real-time telemetry, or 3D geospatial dashboards will find architectural blueprints, WGSL kernels, and synchronization patterns ready to drop into production.
+    </p>
+    <p class="hero__lede">
+      Browse the focus areas below to dive into device negotiation, compute pipelines, and framework integration. Each section opens with a high-level architecture overview and links into deep technical references.
+    </p>
+    <div class="hero__ctas">
+      {% for section in collections.sections %}
+        {% set meta = sectionMeta[section.data.section] %}
+        <a class="btn {% if loop.first %}btn--primary{% endif %}" href="{{ site.url }}{{ section.url }}">
+          <span class="btn__icon">{{ renderIcon(meta.icon if meta else "arrow", "icon") }}</span>
+          <span>{{ (meta.short if meta else section.data.title) }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section aria-label="Site sections" style="margin-top:3rem;">
+    <h2 style="text-align:center;margin-bottom:1rem;">Explore the focus areas</h2>
+    <div class="cards">
+      {% for section in collections.sections %}
+        {% set meta = sectionMeta[section.data.section] %}
+        <a class="card" href="{{ site.url }}{{ section.url }}">
+          <span class="card__icon">{{ renderIcon(meta.icon if meta else "arrow", "icon") }}</span>
+          <h3 class="card__title">{{ (meta.short if meta else section.data.title) }}</h3>
+          <p class="card__desc">{{ meta.blurb if meta else section.data.description }}</p>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section style="margin-top:3rem;">
+    <h2 style="text-align:center;">Start here &mdash; key topics</h2>
+    <p style="text-align:center;max-width:60ch;margin:0 auto 1rem;color:var(--ink-soft);">
+      Each section opens onto focused topic guides. These overview pages are the best entry points into the deeper technical references.
+    </p>
+    <div class="cards">
+      {% set topicPages = [] %}
+      {% for p in collections.contentPages %}
+        {% set rel = p.inputPath.split('/content/')[1] %}
+        {% if rel and rel.split('/').length == 3 %}
+          {% set topicPages = (topicPages.push(p), topicPages) %}
+        {% endif %}
+      {% endfor %}
+      {% for p in topicPages.slice(0, 6) %}
+        <a class="card" href="{{ site.url }}{{ p.url }}">
+          <span class="card__icon">{{ renderIcon("arrow", "icon") }}</span>
+          <h3 class="card__title">{{ p.data.title }}</h3>
+          <p class="card__desc">{{ p.data.description }}</p>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section style="margin-top:3rem;">
+    <h2 style="text-align:center;">Latest deep references</h2>
+    <div class="cards">
+      {% set deepPages = [] %}
+      {% for p in collections.contentPages %}
+        {% set rel = p.inputPath.split('/content/')[1] %}
+        {% if rel and rel.split('/').length > 3 %}
+          {% set deepPages = (deepPages.push(p), deepPages) %}
+        {% endif %}
+      {% endfor %}
+      {% for p in deepPages.slice(0, 6) %}
+        <a class="card" href="{{ site.url }}{{ p.url }}">
+          <span class="card__icon">{{ renderIcon("bullet", "icon") }}</span>
+          <h3 class="card__title">{{ p.data.title }}</h3>
+          <p class="card__desc">{{ p.data.description }}</p>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>

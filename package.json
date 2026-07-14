@@ -1,0 +1,24 @@
+{
+  "name": "spatialvisualization.org",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebGPU & Advanced Spatial Visualization Pipelines",
+  "scripts": {
+    "build": "eleventy",
+    "serve": "eleventy --serve --port=8080",
+    "clean": "rm -rf _site .cache",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:dryrun": "npm run build && wrangler deploy --dry-run --outdir=.cache/wrangler-dryrun"
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "^2.0.1",
+    "markdown-it": "^14.1.0",
+    "markdown-it-anchor": "^9.0.1",
+    "markdown-it-attrs": "^4.2.0",
+    "markdown-it-task-lists": "^2.1.1"
+  },
+  "dependencies": {
+    "prismjs": "^1.30.0"
+  }
+}

@@ -1,0 +1,15 @@
+{% set crumbs = page.url | breadcrumbs %}
+{% if crumbs.length %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <a href="{{ site.url }}/">Home</a>
+  {% for c in crumbs %}
+    <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+    {% if loop.last %}
+      <span class="breadcrumbs__current">{{ pageTitleOverride if pageTitleOverride else c.title }}</span>
+    {% else %}
+      {% set sectionMetaEntry = sectionMeta[c.slug] %}
+      <a href="{{ site.url }}{{ c.url }}">{{ (sectionMetaEntry.short if sectionMetaEntry else c.title) }}</a>
+    {% endif %}
+  {% endfor %}
+</nav>
+{% endif %}

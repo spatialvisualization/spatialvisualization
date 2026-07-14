@@ -1,0 +1,35 @@
+---
+layout: base.njk
+---
+{% from "icons.njk" import renderIcon %}
+{% set pageTitleOverride = title %}
+{% set meta = sectionMeta[section] %}
+<div class="container">
+  {% include "breadcrumbs.njk" %}
+  <header>
+    <h1 class="page-title">{{ title }}</h1>
+    {% if meta.blurb %}
+      <p class="hero__lede" style="margin-left:0;text-align:left;">{{ meta.blurb }}</p>
+    {% endif %}
+  </header>
+
+  <article>
+    {{ content | stripFirstH1 | safe }}
+  </article>
+
+  {% set kids = collections.contentPages | childrenOf(page.url) %}
+  {% if kids.length %}
+  <section class="related" aria-label="Pages in this section">
+    <h2>Articles in this section</h2>
+    <div class="cards">
+      {% for k in kids %}
+        <a class="card" href="{{ site.url }}{{ k.url }}">
+          <span class="card__icon">{{ renderIcon("arrow", "icon") }}</span>
+          <h3 class="card__title">{{ k.data.title }}</h3>
+          <p class="card__desc">{{ k.data.description }}</p>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>

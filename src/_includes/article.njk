@@ -1,0 +1,23 @@
+---
+layout: base.njk
+---
+{% set pageTitleOverride = title %}
+<div class="container">
+  {% include "breadcrumbs.njk" %}
+  <article>
+    <h1 class="page-title">{{ title }}</h1>
+    {{ content | stripFirstH1 | safe }}
+  </article>
+
+  {% set sibs = collections.contentPages | siblingsOf(page.url) %}
+  {% if sibs.length %}
+  <aside class="related" aria-label="Related articles">
+    <h2>Related in this section</h2>
+    <ul>
+      {% for s in sibs %}
+        <li><a href="{{ site.url }}{{ s.url }}">{{ s.data.title }}</a></li>
+      {% endfor %}
+    </ul>
+  </aside>
+  {% endif %}
+</div>

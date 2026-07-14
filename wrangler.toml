@@ -1,0 +1,23 @@
+name = "spatialvisualization"
+compatibility_date = "2026-05-27"
+workers_dev = true
+
+# Static-assets-only Worker: no main script, the Workers runtime serves
+# files from ./_site directly. Clean URLs (/foo/ → /foo/index.html) and
+# the 404 page are handled by the platform.
+[assets]
+directory = "./_site"
+not_found_handling = "404-page"
+html_handling = "auto-trailing-slash"
+run_worker_first = false
+
+# Helpful build/upload hints
+[observability]
+enabled = true
+
+# Notes:
+# - To attach a custom domain later, add:
+#     routes = [{ pattern = "www.spatialvisualization.org", custom_domain = true }]
+#   (the zone must already exist in this Cloudflare account)
+# - The service-worker.js inside _site/ is the *site's* PWA worker; it is
+#   served as a static asset, not run as a Cloudflare Worker.

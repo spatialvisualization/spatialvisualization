@@ -1,0 +1,33 @@
+{% from "icons.njk" import renderIcon, home, architecture, compute, integration %}
+<header class="site-header" role="banner">
+  <div class="container site-header__inner">
+    <a href="{{ site.url }}/" class="brand" aria-label="{{ site.title }} — home">
+      <img class="brand__mark" src="/assets/icons/logo.svg" alt="" width="36" height="36" loading="eager" decoding="async"/>
+      <span class="brand__text">{{ site.shortTitle }}</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <ul class="site-nav__list">
+        <li>
+          <a class="site-nav__link {% if page.url == '/' %}is-active{% endif %}"
+             href="{{ site.url }}/" {% if page.url == '/' %}aria-current="page"{% endif %}>
+            <span class="site-nav__icon-wrap">{{ home("site-nav__icon") }}</span>
+            <span>Home</span>
+          </a>
+        </li>
+        {% for section in collections.sections %}
+          {% set sectionSlug = section.data.section %}
+          {% set meta = sectionMeta[sectionSlug] %}
+          {% set isActive = page.url.startsWith(section.url) %}
+          <li>
+            <a class="site-nav__link {% if isActive %}is-active{% endif %}"
+               href="{{ site.url }}{{ section.url }}"
+               {% if isActive %}aria-current="page"{% endif %}>
+              <span class="site-nav__icon-wrap">{{ renderIcon(meta.icon if meta else "bullet", "site-nav__icon") }}</span>
+              <span>{{ (meta.short if meta else section.data.title) }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+</header>

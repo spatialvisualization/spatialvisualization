@@ -1,0 +1,35 @@
+{% from "icons.njk" import github %}
+<footer class="site-footer" role="contentinfo">
+  <div class="container">
+    <div class="site-footer__grid">
+      <div class="site-footer__brand">
+        <strong>{{ site.title }}</strong>
+        <p>Production WebGPU pipelines for spatial visualization, GPU compute, and binary backend sync.</p>
+        <a class="site-footer__gh" href="https://github.com/spatialvisualization" aria-label="{{ site.shortTitle }} on GitHub" rel="noopener">
+          {{ github("site-footer__gh-icon") }}
+          <span>GitHub</span>
+        </a>
+      </div>
+      <div>
+        <h2>Sections</h2>
+        <ul>
+          {% for section in collections.sections %}
+            {% set meta = sectionMeta[section.data.section] %}
+            <li><a href="{{ site.url }}{{ section.url }}">{{ (meta.short if meta else section.data.title) }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <h2>Navigate</h2>
+        <ul>
+          <li><a href="{{ site.url }}/">Home</a></li>
+          <li><a href="{{ site.url }}/sitemap.xml">Sitemap</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="site-footer__base">
+      <span>&copy; {{ site.buildYear }} {{ site.shortTitle }}</span>
+      <span>Built with 11ty &middot; WebGPU-first</span>
+    </div>
+  </div>
+</footer>

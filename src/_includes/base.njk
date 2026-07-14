@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  {# Title strategy: keep the article H1 verbatim in <h1>, but for <title>
+     trim the verbose colon suffix when the title is unwieldy, then append
+     the brand suffix only if there's room (~60 chars is the SERP cutoff). #}
+  {%- set pageTitle = title if (title and page.url != "/") else site.title -%}
+  {%- if title and page.url != "/" and (pageTitle | length) > 70 and ":" in pageTitle -%}
+    {%- set pageTitle = pageTitle.split(":")[0] | trim -%}
+  {%- endif -%}
+  {%- set suffix = " — " + site.shortTitle -%}
+  {%- if title and page.url != "/" and (pageTitle | length) + (suffix | length) <= 62 -%}
+    {%- set fullTitle = pageTitle + suffix -%}
+  {%- else -%}
+    {%- set fullTitle = pageTitle -%}
+  {%- endif -%}
+  <title>{{ fullTitle }}</title>
+  <meta name="description" content="{{ description or site.description }}"/>
+  <link rel="canonical" href="{{ site.url }}{{ page.url }}"/>
+
+  {# Favicons & PWA icons #}
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg"/>
+  <link rel="alternate icon" href="/assets/icons/favicon.ico"/>
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+
+  {# Theme + Chromium PWA #}
+  <meta name="theme-color" content="{{ site.themeColor }}"/>
+  <meta name="application-name" content="{{ site.shortTitle }}"/>
+  <meta name="color-scheme" content="light"/>
+
+  {# Apple PWA #}
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="apple-mobile-web-app-title" content="{{ site.shortTitle }}"/>
+
+  {# Indexing — explicit signal that pages are indexable. #}
+  <meta name="robots" content="index,follow,max-image-preview:large"/>
+
+  {# Open Graph #}
+  <meta property="og:type" content="{% if page.url == '/' %}website{% else %}article{% endif %}"/>
+  <meta property="og:site_name" content="{{ site.shortTitle }}"/>
+  <meta property="og:title" content="{{ title or site.title }}"/>
+  <meta property="og:description" content="{{ description or site.description }}"/>
+  <meta property="og:url" content="{{ site.url }}{{ page.url }}"/>
+  <meta property="og:image" content="{{ site.url }}/assets/icons/og-image.png"/>
+  <meta property="og:image:width" content="1200"/>
+  <meta property="og:image:height" content="630"/>
+  <meta property="og:image:alt" content="{{ site.shortTitle }} — GPU compute, deck.gl, Cesium &amp; Python backend integration"/>
+  <meta property="og:locale" content="en_US"/>
+
+  {# Twitter #}
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="{{ title or site.title }}"/>
+  <meta name="twitter:description" content="{{ description or site.description }}"/>
+  <meta name="twitter:image" content="{{ site.url }}/assets/icons/og-image.png"/>
+  <meta name="twitter:image:alt" content="{{ site.shortTitle }} — GPU compute, deck.gl, Cesium &amp; Python backend integration"/>
+
+  {# Preconnect for self-hosted Inter — falls back to system stack #}
+  <style>
+    /* Inline critical: hide unstyled flash before main CSS loads */
+    html { background: #fbf8f2; }
+  </style>
+  <link rel="stylesheet" href="/assets/css/main.css?v={{ assets.mainCss }}"/>
+
+  {# JSON-LD: WebSite for home; TechArticle + BreadcrumbList for content pages. #}
+  {%- set crumbs = page.url | breadcrumbs -%}
+  <script type="application/ld+json">
+  {% if page.url == '/' -%}
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": {{ site.title | dump | safe }},
+    "alternateName": {{ site.shortTitle | dump | safe }},
+    "description": {{ site.description | dump | safe }},
+    "url": {{ site.url | dump | safe }},
+    "inLanguage": "en",
+    "publisher": {
+      "@type": "Organization",
+      "name": {{ site.shortTitle | dump | safe }},
+      "url": {{ site.url | dump | safe }},
+      "logo": {
+        "@type": "ImageObject",
+        "url": {{ (site.url + "/assets/icons/og-image.png") | dump | safe }}
+      }
+    }
+  }
+  {%- else -%}
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": {{ (title or site.title) | dump | safe }},
+        "description": {{ (description or site.description) | dump | safe }},
+        "url": {{ (site.url + page.url) | dump | safe }},
+        "inLanguage": "en",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": {{ site.shortTitle | dump | safe }},
+          "url": {{ site.url | dump | safe }}
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": {{ site.shortTitle | dump | safe }},
+          "url": {{ site.url | dump | safe }},
+          "logo": {
+            "@type": "ImageObject",
+            "url": {{ (site.url + "/assets/icons/og-image.png") | dump | safe }}
+          }
+        },
+        "image": {{ (site.url + "/assets/icons/og-image.png") | dump | safe }}
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": {{ site.url | dump | safe }} }
+          {%- for c in crumbs -%}
+          ,{ "@type": "ListItem", "position": {{ loop.index + 1 }}, "name": {{ c.title | dump | safe }}, "item": {{ (site.url + c.url) | dump | safe }} }
+          {%- endfor %}
+        ]
+      }
+    ]
+  }
+  {%- endif %}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  {% include "header.njk" %}
+  <main id="main" class="site-main" role="main">
+    {{ content | safe }}
+  </main>
+  {% include "footer.njk" %}
+
+  {# Mermaid + KaTeX loaded only if used #}
+  <script defer src="/assets/js/main.js?v={{ assets.mainJs }}"></script>
+</body>
+</html>
