@@ -13,7 +13,7 @@ layout: base.njk
       Every article targets measurable outcomes: reduced frame times, optimized VRAM usage, and reliable cross-browser execution. Engineering teams shipping continental-scale GIS, real-time telemetry, or 3D geospatial dashboards will find architectural blueprints, WGSL kernels, and synchronization patterns ready to drop into production.
     </p>
     <p class="hero__lede">
-      Browse the focus areas below to dive into device negotiation, compute pipelines, and framework integration. Each section opens with a high-level architecture overview and links into deep technical references.
+      Browse the focus areas below to dive into device negotiation, compute pipelines, coordinate precision, tile texture management, and framework integration. Each section opens with a high-level architecture overview and links into deep technical references.
     </p>
     <div class="hero__ctas">
       {% for section in collections.sections %}
@@ -59,6 +59,31 @@ layout: base.njk
           <h3 class="card__title">{{ p.data.title }}</h3>
           <p class="card__desc">{{ p.data.description }}</p>
         </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section style="margin-top:3rem;">
+    <h2 style="text-align:center;">Newest topic guides</h2>
+    <p style="text-align:center;max-width:60ch;margin:0 auto 1rem;color:var(--ink-soft);">
+      The most recently added guides, each opening onto a set of focused in-depth references.
+    </p>
+    <div class="cards">
+      {% set newest = [
+        "/webgpu-architecture-for-spatial-visualization/texture-and-tile-atlas-management-in-webgpu/",
+        "/webgpu-architecture-for-spatial-visualization/coordinate-precision-and-projection-on-the-gpu/",
+        "/spatial-compute-shaders-geometry-pipelines/gpu-sorting-and-prefix-sums-for-spatial-data/",
+        "/framework-integration-backend-synchronization/maplibre-and-mapbox-webgpu-interop/",
+        "/performance-tuning-profiling-webgpu-spatial/debugging-and-validation-for-spatial-gpu-pipelines/"
+      ] %}
+      {% for p in collections.contentPages %}
+        {% if p.url in newest %}
+        <a class="card" href="{{ site.url }}{{ p.url }}">
+          <span class="card__icon">{{ renderIcon("arrow", "icon") }}</span>
+          <h3 class="card__title">{{ p.data.title }}</h3>
+          <p class="card__desc">{{ p.data.description }}</p>
+        </a>
+        {% endif %}
       {% endfor %}
     </div>
   </section>

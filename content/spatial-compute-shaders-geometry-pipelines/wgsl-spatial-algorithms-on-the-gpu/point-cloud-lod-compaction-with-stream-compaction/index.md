@@ -20,6 +20,85 @@ and the total survivor count is $\text{offset}_{N-1} + f_{N-1}$. Because each su
 
 ## Runnable reference implementation
 
+<figure>
+<svg viewBox="0 0 896 278" role="img" aria-labelledby="lod-compact-t lod-compact-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="lod-compact-t">A sparse survivor mask collapsing into a dense prefix</title>
+  <desc id="lod-compact-d">Two strips of sixteen slots each. The upper strip is the survivor mask after the level-of-detail predicate: slots 0, 2, 3, 6, 9, 12 and 13 are marked keep and the other nine are marked drop. The lower strip is the compacted output: the seven surviving indices have been written into slots 0 through 6 in their original order, and slots 7 through 15 are unused capacity that was allocated for the worst case. The draw call reads only the dense prefix, so nine ninths of the dropped work never reaches the rasterizer.</desc>
+  <defs>
+    <marker id="lod-compact-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="896" height="278" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">SLOT</text>
+  <text x="131" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="223" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">2</text>
+  <text x="315" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="407" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">6</text>
+  <text x="499" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">8</text>
+  <text x="591" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">10</text>
+  <text x="683" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">12</text>
+  <text x="775" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">14</text>
+  <text x="867" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">16</text>
+  <rect x="131" y="62" width="46" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="154" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">0</text>
+  <rect x="177" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="200" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <rect x="223" y="62" width="46" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="246" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">2</text>
+  <rect x="269" y="62" width="46" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="292" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">3</text>
+  <rect x="315" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="338" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <rect x="361" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="384" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <rect x="407" y="62" width="46" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="430" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">6</text>
+  <rect x="453" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="476" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <rect x="499" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="522" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <rect x="545" y="62" width="46" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="568" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">9</text>
+  <rect x="591" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="614" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <rect x="637" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="660" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <rect x="683" y="62" width="46" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="706" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">12</text>
+  <rect x="729" y="62" width="46" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="752" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">13</text>
+  <rect x="775" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="798" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <rect x="821" y="62" width="46" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="844" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">·</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">Survivor mask</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">7 of 16 kept</text>
+  <text x="131" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">the predicate is evaluated for every point — only the write is conditional</text>
+  <rect x="131" y="172" width="46" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="154" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">0</text>
+  <rect x="177" y="172" width="46" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="200" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">2</text>
+  <rect x="223" y="172" width="46" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="246" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">3</text>
+  <rect x="269" y="172" width="46" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="292" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">6</text>
+  <rect x="315" y="172" width="46" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="338" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">9</text>
+  <rect x="361" y="172" width="46" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="384" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">12</text>
+  <rect x="407" y="172" width="46" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="430" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">13</text>
+  <rect x="453" y="172" width="414" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="660" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">unused capacity — allocated for the worst case</text>
+  <text x="24" y="190" font-size="12" font-weight="700" fill="currentColor">Compacted</text>
+  <text x="24" y="207" font-size="10.5" fill="currentColor" opacity="0.8">dense prefix</text>
+  <text x="131" y="248" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">the draw call reads the prefix only; the tail is never touched</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.75">The atomic counter that hands out prefix slots is also the draw call’s vertex count — write it to the indirect buffer.</text>
+</svg>
+<figcaption>The buffer is allocated for the worst case and used for the actual case, which is what lets the whole operation run without a CPU round trip: nothing has to know the survivor count until the indirect draw reads it.</figcaption>
+</figure>
+
 Three WGSL entry points. `flag_lod` marks survivors: it keeps the first point that lands in each screen-space cell, which decimates dense regions while preserving sparse detail. `scan_block` is the work-efficient Blelloch prefix sum over a block, emitting per-point offsets and a per-block total. `scatter_lod` then adds each block's base (itself the prefix over block totals) and writes survivors densely.
 
 ```wgsl
@@ -156,6 +235,48 @@ function buildLod(
 
 ## Parameter reference
 
+<figure>
+<svg viewBox="0 0 840 404" role="img" aria-labelledby="lod-ratio-t lod-ratio-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="lod-ratio-t">Points surviving each level of detail at four zoom levels</title>
+  <desc id="lod-ratio-d">A bar chart in millions of points showing how many of a twelve million point cloud survive the level-of-detail predicate at four zoom levels. At zoom 8 the predicate keeps about 0.4 million points, at zoom 11 about 1.9 million, at zoom 14 about 5.6 million, and at zoom 17, where the viewport covers a small area at full density, about 11.2 million of the resident points survive but the viewport itself holds far fewer.</desc>
+  <defs>
+    <marker id="lod-ratio-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="840" height="404" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">SURVIVORS BY ZOOM · MILLIONS OF POINTS</text>
+  <rect x="110.0" y="58" width="21.3" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Zoom 8</text>
+  <text x="141" y="83" font-size="11" fill="currentColor" opacity="0.9">0.4 M</text>
+  <rect x="110.0" y="126" width="101.3" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Zoom 11</text>
+  <text x="221" y="151" font-size="11" fill="currentColor" opacity="0.9">1.9 M</text>
+  <rect x="110.0" y="194" width="298.7" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Zoom 14</text>
+  <text x="419" y="219" font-size="11" fill="currentColor" opacity="0.9">5.6 M</text>
+  <rect x="110.0" y="262" width="597.3" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="280" font-size="11.5" font-weight="700" fill="currentColor">Zoom 17</text>
+  <text x="717" y="287" font-size="11" fill="currentColor" opacity="0.9">11.2 M</text>
+  <line x1="110" y1="324" x2="750" y2="324" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="110" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="217" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">2</text>
+  <text x="323" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">4</text>
+  <text x="430" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">6</text>
+  <text x="537" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">8</text>
+  <text x="643" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">10</text>
+  <text x="750" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">12 M</text>
+  <rect x="110" y="363" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="127" y="372" font-size="10" fill="currentColor" opacity="0.85">comfortable</text>
+  <rect x="214" y="363" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="231" y="372" font-size="10" fill="currentColor" opacity="0.85">watch the budget</text>
+  <rect x="343" y="363" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="360" y="372" font-size="10" fill="currentColor" opacity="0.85">needs viewport culling too</text>
+  <text x="24" y="398" font-size="10.5" fill="currentColor" opacity="0.78">Chain the two passes: cull to the viewport, then compact by level of detail on the survivors.</text>
+</svg>
+<figcaption>Compaction alone stops helping at high zoom, because the predicate keeps nearly everything. That is the point at which the viewport cull has to run first, so the compaction is deciding detail among visible points rather than among all of them.</figcaption>
+</figure>
+
 Every tunable value in the implementation above. These tables scroll horizontally on narrow viewports.
 
 | Parameter | Typical value | Guidance |
@@ -170,10 +291,46 @@ Every tunable value in the implementation above. These tables scroll horizontall
 
 ## Failure modes
 
+<figure>
+<svg viewBox="0 0 540 234" role="img" aria-labelledby="lod-fail-t lod-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="lod-fail-t">Compaction bugs and the artefact each one produces</title>
+  <desc id="lod-fail-d">A table of three compaction defects with cause and fix. Points disappearing at high density mean the atomic counter saturated past the buffer capacity and the out-of-bounds writes were silently discarded, and the fix is to allocate for the worst case or guard the write. A visibly shuffled point order means the scatter used the counter value without accounting for the fact that atomic order is not deterministic, and the fix is to accept unordered output or use a prefix sum instead. A draw call rendering stale geometry means the indirect buffer was written after the draw was recorded, and the fix is to write it in the same encoder before the render pass.</desc>
+  <defs>
+    <marker id="lod-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="540" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">COMPACTION DEFECT · CAUSE · FIX</text>
+  <text x="268" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Cause</text>
+  <text x="422" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Fix</text>
+  <line x1="24" y1="70" x2="500" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">points vanish at density</text>
+  <rect x="196" y="81" width="143" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="268" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">counter past capacity</text>
+  <rect x="351" y="81" width="143" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="422" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">allocate worst case</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">point order shuffles</text>
+  <rect x="196" y="123" width="143" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="268" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">atomic order is not stable</text>
+  <rect x="351" y="123" width="143" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="422" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">use a prefix sum</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">stale geometry drawn</text>
+  <rect x="196" y="165" width="143" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="268" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">indirect written too late</text>
+  <rect x="351" y="165" width="143" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="422" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">write before the pass</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">Read the counter back once per second in development and compare it against the buffer capacity.</text>
+</svg>
+<figcaption>The middle row is worth accepting rather than fixing in most cases. Point clouds rarely care about ordering, and a prefix sum costs a pass that the atomic counter did not.</figcaption>
+</figure>
+
 - **Colliding offsets, lost points.** A `scan_block` missing a `workgroupBarrier()` between up-sweep and down-sweep emits repeated offsets, so two survivors scatter to the same slot and one is overwritten. Detection: `lodPoints` has duplicates and stale entries even though the survivor count looks right. Fix: keep both barrier phases; verify the exclusive scan of `[1,0,1,1]` gives `[0,1,1,2]`.
 - **Dropped survivors past the first block.** Skipping the `blockBase` prefix, or scanning more than `2 × workgroup_size` in one workgroup, leaves every block writing from offset 0, so blocks overwrite each other. Detection: only the first ~512 survivors appear. Fix: run the block-totals prefix (Pass 3) and add `blockBase[block]` in the scatter.
 - **Stale decimation across frames.** Not clearing `occupied` leaves last frame's cell claims, so every cell reads as already taken and `flag_lod` keeps nothing. Detection: the thinned cloud is empty after the first frame. Fix: `clearBuffer(occupied)` before the flag pass.
 - **Device lost on a huge scan.** A single dispatch over a hundred million points can exceed `maxComputeWorkgroupsPerDimension` or trip the TDR watchdog. Detection: `device.lost` resolves, or the dispatch is silently clamped. Fix: cap points per dispatch and recover via the [browser support fallback routing strategies](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/browser-support-fallback-routing-strategies/); size dispatches against the limits negotiated during [WebGPU device initialization for GIS workloads](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/initializing-webgpu-devices-for-gis-workloads/).
+
+Worth stating plainly before the failure modes: the output buffer here is sized for the worst case and used for the actual case, so its allocated length and its meaningful length are different numbers that live in different places. The length is in the atomic counter; the capacity is in the buffer descriptor. Nearly every bug on this page comes from code that read one and meant the other.
 
 ## Backend / Python interop note
 

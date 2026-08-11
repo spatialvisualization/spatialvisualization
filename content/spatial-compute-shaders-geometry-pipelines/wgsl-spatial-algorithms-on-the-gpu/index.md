@@ -22,6 +22,7 @@ These guides sit inside [Spatial Compute Shaders & Geometry Pipelines](https://w
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="940" height="340" fill="var(--canvas,#fbf8f2)"/>
   <rect x="10" y="44" width="918" height="230" rx="12" fill="currentColor" fill-opacity="0.03" stroke="currentColor" stroke-opacity="0.28" stroke-dasharray="5 4"/>
   <text x="470" y="62" text-anchor="middle" font-size="12" letter-spacing="1.4" fill="currentColor" opacity="0.6">GPU VRAM · THREE COMPUTE PASSES · INDIRECT HAND-OFF TO RENDER</text>
   <g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#wsa-arr)">
@@ -87,6 +88,45 @@ The types and limits below govern every algorithm in this area. The prefix-sum w
 These tables scroll horizontally on narrow viewports. For authoritative wording on atomic ordering, indirect arguments, and storage access, consult the [W3C WebGPU specification](https://www.w3.org/TR/webgpu/) and the [WGSL specification](https://www.w3.org/TR/WGSL/).
 
 ## Implementation walkthrough
+
+<figure>
+<svg viewBox="0 0 524 276" role="img" aria-labelledby="wa-primitives-t wa-primitives-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="wa-primitives-t">The four primitives every spatial kernel is built from</title>
+  <desc id="wa-primitives-d">A table of four GPU primitives with what each one produces and the spatial algorithm that depends on it. A parallel map produces one output per input and underlies reprojection and predicate evaluation. A prefix sum produces a running total and underlies stream compaction and bucket offsets. An atomic counter produces a unique slot per caller and underlies scatter writes and histogram binning. A sort by key produces spatially ordered data and underlies quadtree construction and nearest-neighbour queries.</desc>
+  <defs>
+    <marker id="wa-primitives-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="524" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">FOUR PRIMITIVES · WHAT THEY BUILD</text>
+  <text x="232" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Produces</text>
+  <text x="410" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Spatial algorithm it enables</text>
+  <line x1="24" y1="70" x2="500" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Parallel map</text>
+  <rect x="148" y="81" width="167" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="232" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">one output per input</text>
+  <rect x="327" y="81" width="167" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="410" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">reprojection · predicates</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Prefix sum</text>
+  <rect x="148" y="123" width="167" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="232" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">a running total</text>
+  <rect x="327" y="123" width="167" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="410" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">stream compaction · offsets</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Atomic counter</text>
+  <rect x="148" y="165" width="167" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="232" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">a unique slot</text>
+  <rect x="327" y="165" width="167" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="410" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">scatter writes · binning</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Sort by key</text>
+  <rect x="148" y="207" width="167" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="232" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">spatial ordering</text>
+  <rect x="327" y="207" width="167" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="410" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">quadtrees · nearest neighbour</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">Only the last is genuinely expensive; the first three are close to bandwidth-bound.</text>
+</svg>
+<figcaption>Almost every algorithm on the pages below is a composition of these four. Recognising which primitive a problem needs is usually more productive than searching for a GPU version of the CPU algorithm you already have.</figcaption>
+</figure>
 
 Every algorithm here is a variation on one skeleton: a **build** pass computes a per-feature key, a **scan** pass turns per-feature keep-flags into output offsets, and a **compact** pass scatters survivors into a dense buffer. The steps below assemble that skeleton, then specialize it for tree construction and for indirect hand-off.
 
@@ -245,6 +285,66 @@ The TypeScript driver records build, scan, compact, and this indirect writer int
 
 ## Memory and performance implications
 
+<figure>
+<svg viewBox="0 0 854 168" role="img" aria-labelledby="wa-morton-t wa-morton-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="wa-morton-t">How a Morton key interleaves two coordinates into one</title>
+  <desc id="wa-morton-d">A single strip shows a 16-bit Morton key built from two 8-bit tile coordinates. Reading left to right, the bits alternate: y7, x7, y6, x6 and so on down to y0, x0. Interleaving this way means numerically adjacent keys are also spatially adjacent, so sorting an array of Morton keys puts nearby points next to each other in memory, and a quadtree node becomes a contiguous run of that sorted array.</desc>
+  <defs>
+    <marker id="wa-morton-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="854" height="168" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">BIT POSITION</text>
+  <text x="153" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="237" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">2</text>
+  <text x="321" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="405" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">6</text>
+  <text x="489" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">8</text>
+  <text x="573" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">10</text>
+  <text x="657" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">12</text>
+  <text x="741" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">14</text>
+  <text x="825" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">16</text>
+  <rect x="153" y="62" width="42" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="174" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">y7</text>
+  <rect x="195" y="62" width="42" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="216" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">x7</text>
+  <rect x="237" y="62" width="42" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="258" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">y6</text>
+  <rect x="279" y="62" width="42" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="300" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">x6</text>
+  <rect x="321" y="62" width="42" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="342" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">y5</text>
+  <rect x="363" y="62" width="42" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="384" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">x5</text>
+  <rect x="405" y="62" width="42" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="426" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">y4</text>
+  <rect x="447" y="62" width="42" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="468" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">x4</text>
+  <rect x="489" y="62" width="42" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="510" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">y3</text>
+  <rect x="531" y="62" width="42" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="552" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">x3</text>
+  <rect x="573" y="62" width="42" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="594" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">y2</text>
+  <rect x="615" y="62" width="42" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="636" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">x2</text>
+  <rect x="657" y="62" width="42" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="678" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">y1</text>
+  <rect x="699" y="62" width="42" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="720" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">x1</text>
+  <rect x="741" y="62" width="42" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="762" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">y0</text>
+  <rect x="783" y="62" width="42" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="804" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">x0</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">16-bit key</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">from x, y in 0..255</text>
+  <text x="153" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">the top 2k bits of the key are exactly the quadtree path to depth k</text>
+  <text x="24" y="156" font-size="10.5" fill="currentColor" opacity="0.75">Interleave with the usual shift-and-mask ladder — it is branch-free and costs a handful of ALU ops.</text>
+</svg>
+<figcaption>The property that makes this worth the bit twiddling: because the high bits of the key are the quadtree path, a subtree is a contiguous range of the sorted array, and finding it is a pair of binary searches rather than a pointer chase.</figcaption>
+</figure>
+
 The scan is the only pass with a sequential dependency, and it dominates the analysis. A work-efficient Blelloch scan does $O(N)$ work in $O(\log N)$ depth, so over $N$ features the span is proportional to $\log_2 N$ — roughly 20 levels for a million features — against the naive $O(N)$ sequential prefix. The build and compact passes are each one coalesced pass over the feature array with no shared-memory traffic, so their cost is bandwidth, not arithmetic: reading $N$ `vec4<f32>` bounds is $16N$ bytes, and a compacted output the same size again. Budget two feature-sized buffers (source and compacted destination) plus the small flag, offset, and per-block arrays, which are $4N$ bytes and $4 \times \text{blocks}$ bytes respectively.
 
 The indirect hand-off is what keeps the chain off the render-blocking path. Reading the survivor count back to the CPU to size a normal `draw` would force a queue flush and a PCIe round-trip every frame; `drawIndirect` reads the count from VRAM in the same submission, so the whole build-scan-compact-draw sequence is a single `submit`. `@workgroup_size(256)` is the portable default for the build and compact passes, and the scan block size must be a power of two so the up-sweep and down-sweep index cleanly. Picking the size that actually maximizes occupancy for your feature count and device class is the subject of [workgroup occupancy optimization for spatial kernels](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/workgroup-occupancy-optimization-for-spatial-kernels/), and confirming the scan is the bottleneck rather than the scatter is what [frame profiling with timestamp queries](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/frame-profiling-with-timestamp-queries/) measures directly. When the same feature set is rebuilt every frame, the buffer-recycling discipline from [reducing GPU memory fragmentation during spatial aggregation](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/spatial-aggregation-in-gpu-memory/reducing-gpu-memory-fragmentation-during-spatial-aggregation/) keeps the source and destination allocations from churning.
@@ -256,6 +356,8 @@ The indirect hand-off is what keeps the chain off the render-blocking path. Read
 - **Morton codes clustered at one corner.** Feeding un-normalized or mixed-unit coordinates into `build_codes` collapses the quantized grid, so most points share a code and the tree degenerates to a list. Detection: the code histogram spikes at `0` or `0xffffffff`. Fix: project to one linear space before the build pass and confirm the extent uniform matches the data, per [memory alignment for spatial data buffers](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/memory-alignment-for-spatial-data-buffers/).
 - **Stale survivor count in the indirect args.** Reusing the argument buffer across frames without clearing the accumulator leaves last frame's total, so the draw renders too many or too few instances. Detection: instance count lags the view by one frame. Fix: zero `drawArgs` (or recompute `total` from scratch as in Step 5) before each submission.
 - **Device lost on an oversized single-block scan.** Trying to scan more than `2 × workgroup_size` elements in one workgroup silently truncates, or a giant dispatch trips the driver TDR watchdog. Detection: `device.lost` resolves, or survivors past the first block vanish. Fix: use the block-scan-then-add pattern (Steps 3–4) and cap per-dispatch work; recover through the [browser support fallback routing strategies](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/browser-support-fallback-routing-strategies/).
+
+A closing word on numerical care. Every algorithm on this page quantises coordinates at some point — into Morton keys, into bin indices, into tile addresses — and every quantisation is a place where `f32` precision decides whether two nearby points land in the same cell or different ones. Quantise from a coordinate that has already had a local origin subtracted, never from a raw projected metre value, and the entire class of "points on a tile boundary behave oddly" bugs disappears before it starts.
 
 ## Continue in this section
 

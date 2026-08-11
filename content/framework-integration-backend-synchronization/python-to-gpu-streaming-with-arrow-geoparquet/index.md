@@ -21,6 +21,7 @@ The fastest client-side WebGPU ingestion path is worthless if the server hands i
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="428" fill="var(--canvas,#fbf8f2)"/>
   <!-- stage 1: GeoParquet columnar -->
   <rect x="20" y="60" width="200" height="300" rx="12" fill="none" stroke="var(--teal,#156a73)" stroke-width="2" stroke-dasharray="5 4"/>
   <text x="120" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal,#156a73)">GeoParquet · pyarrow</text>
@@ -122,6 +123,46 @@ Two rows deserve emphasis. The `vec3` stride rule is the single most common byte
 
 ## Implementation walkthrough
 
+<figure>
+<svg viewBox="0 0 929 164" role="img" aria-labelledby="ar-zero-t ar-zero-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ar-zero-t">From a GeoParquet column to a GPU buffer without a repack</title>
+  <desc id="ar-zero-d">Five stages left to right. A GeoParquet file is read into an Arrow table on the Python side. The coordinate columns are cast to f32 and made contiguous, which is the only transformation the server performs. The Arrow IPC stream is written to the response body as raw bytes. In the browser the response is read into an ArrayBuffer, and the column’s byte range is passed straight to writeBuffer with no per-record loop anywhere in the path.</desc>
+  <defs>
+    <marker id="ar-zero-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="929" height="164" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">GEOPARQUET → GPU · NO PER-RECORD LOOP</text>
+  <rect x="24" y="44" width="141" height="86" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="94" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">GeoParquet</text>
+  <text x="94" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">read with pyarrow</text>
+  <text x="94" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">columnar on disk</text>
+  <rect x="209" y="44" width="141" height="86" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="280" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Cast to f32</text>
+  <text x="280" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">one column operation</text>
+  <text x="280" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">contiguous buffer</text>
+  <line x1="169" y1="87" x2="203" y2="87" stroke="currentColor" stroke-width="2" marker-end="url(#ar-zero-a)"/>
+  <rect x="394" y="44" width="141" height="86" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="464" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Arrow IPC</text>
+  <text x="464" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">raw bytes on the wire</text>
+  <text x="464" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">no text encoding</text>
+  <line x1="354" y1="87" x2="388" y2="87" stroke="currentColor" stroke-width="2" marker-end="url(#ar-zero-a)"/>
+  <rect x="579" y="44" width="141" height="86" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="650" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">ArrayBuffer</text>
+  <text x="650" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">fetch → arrayBuffer()</text>
+  <text x="650" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">no parse step</text>
+  <line x1="539" y1="87" x2="573" y2="87" stroke="currentColor" stroke-width="2" marker-end="url(#ar-zero-a)"/>
+  <rect x="764" y="44" width="141" height="86" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="834" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">writeBuffer</text>
+  <text x="834" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">the column byte range</text>
+  <text x="834" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">straight into VRAM</text>
+  <line x1="724" y1="87" x2="758" y2="87" stroke="currentColor" stroke-width="2" marker-end="url(#ar-zero-a)"/>
+  <text x="24" y="156" font-size="10.5" fill="currentColor" opacity="0.8">Do filtering and reprojection on the Arrow table in Python, where it is still one vectorised column operation.</text>
+</svg>
+<figcaption>The property worth protecting is that no stage between the cast and the upload touches individual records. Any loop that appears in that path — a coordinate reprojection, a filter, a validation sweep — reintroduces the per-record cost the columnar format was chosen to avoid.</figcaption>
+</figure>
+
 The walkthrough builds the server serializer in stages: read GeoParquet columns, downcast and pack into a structure-of-arrays block, then frame it for the stream. The two deeper pages in this area carry the complete runnable programs; the steps here establish the shape each one fills in.
 
 ### Step 1 — Read GeoParquet coordinate columns with pyarrow
@@ -195,6 +236,46 @@ The `<` in every format string pins little-endian, the one wire convention WebGP
 
 ## Memory and performance implications
 
+<figure>
+<svg viewBox="0 0 845 336" role="img" aria-labelledby="ar-cost-t ar-cost-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ar-cost-t">Client-side work per million points, by transport</title>
+  <desc id="ar-cost-d">A bar chart in milliseconds of main-thread work per million points. GeoJSON costs about 840 milliseconds: 610 to parse the text into JavaScript objects and 230 to walk those objects into a typed array. Arrow with f64 columns costs about 34 milliseconds, all of it narrowing f64 values to f32. Arrow with f32 columns costs about 2 milliseconds, which is the writeBuffer call and nothing else.</desc>
+  <defs>
+    <marker id="ar-cost-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="845" height="336" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">MAIN-THREAD WORK PER MILLION POINTS · ms</text>
+  <rect x="115.0" y="58" width="433.8" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <rect x="548.8" y="58" width="163.6" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">GeoJSON</text>
+  <text x="722" y="83" font-size="11" fill="currentColor" opacity="0.9">840 ms</text>
+  <rect x="115.0" y="126" width="24.2" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Arrow f64</text>
+  <text x="149" y="151" font-size="11" fill="currentColor" opacity="0.9">34 ms</text>
+  <rect x="115.0" y="194" width="1.4" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Arrow f32</text>
+  <text x="126" y="219" font-size="11" fill="currentColor" opacity="0.9">2 ms</text>
+  <line x1="115" y1="256" x2="755" y2="256" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="115" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="222" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">150</text>
+  <text x="328" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">300</text>
+  <text x="435" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">450</text>
+  <text x="542" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">600</text>
+  <text x="648" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">750</text>
+  <text x="755" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">900 ms</text>
+  <rect x="115" y="295" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="132" y="304" font-size="10" fill="currentColor" opacity="0.85">text parse</text>
+  <rect x="210" y="295" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="227" y="304" font-size="10" fill="currentColor" opacity="0.85">numeric conversion</text>
+  <rect x="351" y="295" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="368" y="304" font-size="10" fill="currentColor" opacity="0.85">upload only</text>
+  <text x="24" y="330" font-size="10.5" fill="currentColor" opacity="0.78">Modelled proportions. The ratios are what matter — the f32 row is bounded by bandwidth, not by the CPU.</text>
+</svg>
+<figcaption>The bottom row is what "zero-copy" actually means in practice: the bytes that arrive over the network are the bytes the GPU stores, so the main thread does no work proportional to the point count at all.</figcaption>
+</figure>
+
 Downcasting on the server is the dominant win: an `(N, 2)` `float64` coordinate array is 16 bytes per point, the `f32` form 8 — a two-times reduction on the wire and in client VRAM, before any compression. For 10 million points that is 160 MiB versus 80 MiB, which is the difference between fitting and not fitting inside a default `maxStorageBufferBindingSize`. The id block adds 4 bytes per point; keeping it in a separate binding rather than interleaving into a per-point struct avoids the padding a mixed struct would force and keeps each binding's stride a clean power of two.
 
 The columnar read is close to free relative to a row-oriented parse. Because pyarrow hands back the x and y buffers as contiguous memory, the only copy is the interleave in Step 2, and even that can be elided when positions are already stored interleaved in the source file. The staging cost that remains is the `tobytes()` materialization; the zero-copy techniques in the deeper page remove it by handing Arrow's underlying buffer to the socket directly.
@@ -213,10 +294,26 @@ Budgeting frames against the client's buffer limits means treating $12N + 16$ as
 - **WKB vs coordinate confusion.** Reading the GeoParquet `geometry` column yields WKB blobs (a 1-byte order flag, a 4-byte type code, then coordinates), not raw floats; shipping those bytes as positions feeds the shader header bytes as coordinates. Detection: the first point per geometry is offset by a fixed 5-byte skew; counts do not match feature counts. Fix: decode WKB to x/y arrays server-side (via GeoPandas `geometry.x`/`geometry.y` or `shapely`), or read the materialized `x`/`y` columns directly as in Step 1.
 - **Unaligned payload size.** A payload whose byte length is not a multiple of 4 makes the client round the `GPUBuffer` size up, leaving trailing bytes the shader may read as a phantom point. Detection: an extra stray point at the array tail; `size` and `byteLength` disagree by 1–3. Fix: ensure the positions and ids blocks are each a multiple of 4 bytes (they are by construction for `f32`/`u32`), and pass the exact summed length in the header.
 
+## Choosing what the server sends
+
+The pipeline in this section only pays off if the server is prepared to be opinionated about layout, and there are four decisions worth making once and encoding in the endpoint rather than negotiating per request.
+
+The first is the numeric type. Coordinates should leave the server as `f32` unless the client has an explicit precision strategy, because `f64` doubles the payload for values the GPU cannot store anyway. Where precision genuinely matters, the answer is not `f64` on the wire but a per-tile origin subtracted server-side and small `f32` residuals sent alongside it — the same technique the GPU-side precision work uses, applied one step earlier.
+
+The second is column order and naming. The client builds typed-array views by looking columns up in the schema, so a stable set of column names is an interface contract. Renaming a column is a breaking change even though nothing about the data changed, which is worth documenting next to the endpoint rather than discovering during an upgrade.
+
+The third is batch size. Arrow record batches are the unit of progressive upload, and a batch that is too large delays first paint while one that is too small multiplies per-upload overhead. Fixing it server-side rather than letting the client request it keeps the tuning in one place, close to the row width that actually determines the optimum.
+
+The fourth is what is *not* sent. A GeoParquet file on disk usually carries far more columns than a given map needs, and projection — in the relational sense — is the cheapest optimisation available: selecting three columns instead of thirty cuts the payload by an order of magnitude before any encoding decision is made. Endpoints that accept an explicit column list, and reject requests that omit one, are both faster and easier to reason about than endpoints that return everything.
+
 ## Continue in this section
 
 - [Streaming GeoParquet Columns into WebGPU Buffers](https://www.spatialvisualization.org/framework-integration-backend-synchronization/python-to-gpu-streaming-with-arrow-geoparquet/streaming-geoparquet-columns-into-webgpu-buffers/) — the complete pyarrow-to-frame server program with row-group iteration, plus the client-side TypeScript mapping.
 - [Zero-Copy Arrow Buffers to WebGPU Storage](https://www.spatialvisualization.org/framework-integration-backend-synchronization/python-to-gpu-streaming-with-arrow-geoparquet/zero-copy-arrow-buffers-to-webgpu-storage/) — emit a payload from Arrow's buffer protocol with no intermediate copy, mapped straight into a storage buffer.
+- [Chunking Arrow Record Batches for Progressive GPU Upload](https://www.spatialvisualization.org/framework-integration-backend-synchronization/python-to-gpu-streaming-with-arrow-geoparquet/chunking-arrow-record-batches-for-progressive-gpu-upload/) — where the batch-size floor sits, and why smaller is not always sooner.
+- [Serving GeoArrow over WebSockets to a WebGPU Client](https://www.spatialvisualization.org/framework-integration-backend-synchronization/python-to-gpu-streaming-with-arrow-geoparquet/serving-geoarrow-over-websockets-to-a-webgpu-client/) — framing, backpressure, and the cases where HTTP is still the better transport.
+
+Finally, treat the schema as a versioned artefact rather than an implementation detail. The client builds typed-array views from column names, offsets and types, so any change to those is a wire-format change even when the underlying data is identical. Carrying an explicit schema version in the Arrow metadata, and having the client refuse a version it does not recognise, converts an entire class of subtle rendering bugs into one clear error at load time — which is exactly the trade you want when the alternative is geometry drawn at coordinates that look almost right.
 
 ## Related
 

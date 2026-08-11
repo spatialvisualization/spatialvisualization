@@ -73,6 +73,26 @@
 </svg>
 {% endmacro %}
 
+{% macro sun(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="4.2"/>
+  <line x1="12" y1="1.8" x2="12" y2="4"/>
+  <line x1="12" y1="20" x2="12" y2="22.2"/>
+  <line x1="1.8" y1="12" x2="4" y2="12"/>
+  <line x1="20" y1="12" x2="22.2" y2="12"/>
+  <line x1="4.8" y1="4.8" x2="6.4" y2="6.4"/>
+  <line x1="17.6" y1="17.6" x2="19.2" y2="19.2"/>
+  <line x1="4.8" y1="19.2" x2="6.4" y2="17.6"/>
+  <line x1="17.6" y1="6.4" x2="19.2" y2="4.8"/>
+</svg>
+{% endmacro %}
+
+{% macro moon(class) %}
+<svg class="{{ class | default('icon') }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9Z"/>
+</svg>
+{% endmacro %}
+
 {% macro renderIcon(name, class) %}
   {%- if name == "architecture" -%}{{ architecture(class) }}
   {%- elif name == "compute" -%}{{ compute(class) }}

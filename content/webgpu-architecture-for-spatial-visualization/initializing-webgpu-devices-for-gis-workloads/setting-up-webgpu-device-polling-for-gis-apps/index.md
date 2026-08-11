@@ -26,6 +26,7 @@ The specific sub-problem here is retry orchestration for adapter and device acqu
       <path d="M0 0 L10 5 L0 10 z" fill="var(--coral,#e0644d)"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="760" height="560" fill="var(--canvas,#fbf8f2)"/>
   <text x="340" y="22" text-anchor="middle" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">DEVICE POLLING LOOP · RETRY UNTIL READY OR FALL BACK</text>
   <!-- main spine connectors -->
   <g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#poll-arr)">
@@ -48,7 +49,7 @@ The specific sub-problem here is retry orchestration for adapter and device acqu
   <g font-size="9" font-style="italic" fill="currentColor" opacity="0.8" text-anchor="middle">
     <text x="186" y="197">null</text>
     <text x="108" y="166">yes</text>
-    <text x="185" y="110">retry</text>
+    <text x="185" y="78">retry</text>
   </g>
   <!-- fallback rail (coral, dashed) -->
   <g stroke="var(--coral,#e0644d)" stroke-width="1.7" fill="none" stroke-dasharray="4 4">
@@ -56,7 +57,8 @@ The specific sub-problem here is retry orchestration for adapter and device acqu
     <path d="M95 230 L95 528 L665 528 L665 414" marker-end="url(#poll-arr-coral)"/>
   </g>
   <g font-size="9" font-style="italic" fill="currentColor" opacity="0.8" text-anchor="middle">
-    <text x="534" y="378">rejected / lost</text>
+    <text x="534" y="370">rejected</text>
+    <text x="534" y="381">or lost</text>
     <text x="380" y="522">retries exhausted</text>
   </g>
   <!-- START -->
@@ -193,6 +195,48 @@ A small but load-bearing detail: `requestAdapter()` has no `featureLevel` option
 
 ## Parameter and configuration reference
 
+<figure>
+<svg viewBox="0 0 845 336" role="img" aria-labelledby="poll-backoff-t poll-backoff-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="poll-backoff-t">Where the retry budget goes across three attempts</title>
+  <desc id="poll-backoff-d">A bar chart in milliseconds showing the worst-case wall-clock cost of each retry attempt. The first attempt spends up to 2000 milliseconds on the request-adapter deadline and then waits 500 milliseconds of backoff. The second spends the same 2000 millisecond deadline followed by 1000 milliseconds of backoff. The third spends the deadline and then 2000 milliseconds of backoff before the loop gives up and routes to the fallback renderer. A dashed marker at 2500 milliseconds shows a typical first-paint budget: only the first attempt finishes inside it.</desc>
+  <defs>
+    <marker id="poll-backoff-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="845" height="336" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">RETRY BUDGET · WORST CASE PER ATTEMPT</text>
+  <line x1="471" y1="40" x2="471" y2="248" stroke="var(--coral)" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text x="471" y="32" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.85">first-paint budget</text>
+  <rect x="115.0" y="58" width="284.4" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <rect x="399.4" y="58" width="71.1" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Attempt 1</text>
+  <text x="481" y="83" font-size="11" fill="currentColor" opacity="0.9">2.5 s</text>
+  <rect x="115.0" y="126" width="284.4" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <rect x="399.4" y="126" width="142.2" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Attempt 2</text>
+  <text x="552" y="151" font-size="11" fill="currentColor" opacity="0.9">3.0 s</text>
+  <rect x="115.0" y="194" width="284.4" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <rect x="399.4" y="194" width="284.4" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Attempt 3</text>
+  <text x="694" y="219" font-size="11" fill="currentColor" opacity="0.9">4.0 s</text>
+  <line x1="115" y1="256" x2="755" y2="256" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="115" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="222" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">750</text>
+  <text x="328" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">1500</text>
+  <text x="435" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">2250</text>
+  <text x="542" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">3000</text>
+  <text x="648" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">3750</text>
+  <text x="755" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">4500 ms</text>
+  <rect x="115" y="295" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="132" y="304" font-size="10" fill="currentColor" opacity="0.85">requestAdapter deadline</text>
+  <rect x="278" y="295" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="295" y="304" font-size="10" fill="currentColor" opacity="0.85">backoff wait</text>
+  <text x="24" y="330" font-size="10.5" fill="currentColor" opacity="0.78">Jitter of ±25% is applied to each backoff so several tabs sharing an adapter do not retry in lockstep.</text>
+</svg>
+<figcaption>The deadline dominates, not the backoff. That is the argument for keeping the per-attempt timeout below the first-paint budget: three attempts cost 9.5 seconds in the worst case only because each one is capped, and a map that shows a basemap at 2.5 seconds can afford to keep trying behind it.</figcaption>
+</figure>
+
 Every tunable value in the loop above, with guidance for geospatial workloads:
 
 | Parameter | Default | Spatial-workload guidance |
@@ -210,10 +254,51 @@ The `maxStorageBufferBindingSize` you settle on is not just a frontend number �
 
 ## Failure modes specific to device polling
 
+<figure>
+<svg viewBox="0 0 513 276" role="img" aria-labelledby="poll-diag-t poll-diag-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="poll-diag-t">Reading a polling failure from its symptom</title>
+  <desc id="poll-diag-d">A diagnostic table with three columns. A null adapter returned quickly means no conformant GPU is exposed, and the action is to route to the fallback renderer immediately rather than retry. A request that hangs past the deadline means the GPU process is paging in a cold driver, and the action is to back off and retry. A device that resolves and is then lost means a driver reset or a browser tab discard, and the action is to rebuild every resource against a fresh device. A device that rejects the descriptor means a required feature or limit is unavailable, and the action is to lower the request and try once more.</desc>
+  <defs>
+    <marker id="poll-diag-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="513" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">SYMPTOM · CAUSE · ACTION</text>
+  <text x="273" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Likely cause</text>
+  <text x="417" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Correct action</text>
+  <line x1="24" y1="70" x2="489" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">adapter is null, fast</text>
+  <rect x="207" y="81" width="132" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="273" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">no conformant GPU</text>
+  <rect x="351" y="81" width="132" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="417" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">route to fallback now</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">request hangs past 2 s</text>
+  <rect x="207" y="123" width="132" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="273" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">cold driver paging in</text>
+  <rect x="351" y="123" width="132" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="417" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">back off and retry</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">device resolves, then lost</text>
+  <rect x="207" y="165" width="132" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="273" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">driver reset or discard</text>
+  <rect x="351" y="165" width="132" height="30" rx="7" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.4"/>
+  <text x="417" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">rebuild every resource</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">requestDevice rejects</text>
+  <rect x="207" y="207" width="132" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="273" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">feature or limit missing</text>
+  <rect x="351" y="207" width="132" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="417" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">lower the request, retry</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">Distinguish the first two by timing the call: a fast null is a verdict, a slow one is congestion.</text>
+</svg>
+<figcaption>Only one of the four is worth a retry loop. Treating a null adapter as transient wastes the user’s first four seconds on a machine that was never going to produce a device.</figcaption>
+</figure>
+
 - **`null` adapter that never recovers.** Cause: `navigator.gpu` is present but no conformant adapter is granted — headless CI, blocklisted drivers, or locked-down enterprise GPU policy. Detection: the loop exhausts `maxRetries` and returns `null`. Fix: this is a permanent "not available here", not a timing issue — route the session to the [fallback routing](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/browser-support-fallback-routing-strategies/) path so the user still gets a map, and cache the negative result so the next visit does not re-poll.
 - **`OperationError` from `requestDevice()`.** Cause: a requested feature is absent from `adapter.features`, or a requested limit exceeds `adapter.limits`. Detection: the `try/catch` around `requestDevice` fires. Fix: filter features and clamp limits before the call (as the reference does); log the requested-versus-available intersection so you can see which feature was over-requested.
 - **Retry storm across tabs.** Cause: several map views sharing one GPU process all back off on the same fixed schedule and re-request in lockstep, prolonging contention. Detection: adapter acquisition succeeds only after the final attempt across many sessions. Fix: the `±25%` jitter on the backoff base; without it, synchronised retries defeat the backoff entirely.
 - **`device.lost` after a successful poll.** Cause: driver watchdog timeout on a long compute pass, VRAM eviction under a too-aggressive buffer budget, or the tab being backgrounded. Detection: the `device.lost` promise resolves with a `reason`. Fix: a lost device is unusable — re-run the full `pollForDevice()` sequence (skip re-polling only when `reason === "destroyed"`, which means you tore it down deliberately).
+
+One further note on instrumentation: log the attempt number and the elapsed milliseconds on every retry, not just on the final outcome. The distribution of *successful* attempt numbers across a real user base is what tells you whether the backoff schedule is tuned — if almost every success lands on attempt one the deadline can be tightened, and if a meaningful share land on attempt three the fleet has slower cold-start hardware than the defaults assume and the retry count should rise before the timeout does.
 
 ## Backend / Python interop note
 

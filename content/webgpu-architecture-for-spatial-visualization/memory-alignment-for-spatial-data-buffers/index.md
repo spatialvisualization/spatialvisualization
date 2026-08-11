@@ -47,6 +47,7 @@ The single rule that causes the most silent corruption is the `vec3<f32>` one: i
       <line x1="0" y1="0" x2="0" y2="8" stroke="#e0644d" stroke-width="2" stroke-opacity="0.5"></line>
     </pattern>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="1040" height="270" fill="var(--canvas,#fbf8f2)"/>
   <!-- 16-byte alignment boundaries -->
   <g stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.55">
     <line x1="40" y1="44" x2="40" y2="208"></line>
@@ -121,6 +122,77 @@ The single rule that causes the most silent corruption is the `vec3<f32>` one: i
 ## Implementation walkthrough
 
 ### Step 1 — Lay out the struct with explicit offsets
+
+<figure>
+<svg viewBox="0 0 907 278" role="img" aria-labelledby="align-offsets-t align-offsets-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="align-offsets-t">The same four fields, declared in two orders</title>
+  <desc id="align-offsets-d">Two byte strips share a ruler running from zero to forty-eight bytes. The upper strip declares position as a vec3 of f32 first, then elevation, then a vec2 uv pair and a u32 feature id: position occupies bytes zero to twelve, elevation drops into the trailing pad at twelve to sixteen, uv runs sixteen to twenty-four, the feature id twenty-four to twenty-eight, and four bytes of tail padding round the struct to a 32-byte stride. The lower strip declares elevation first: it takes bytes zero to four, twelve bytes of padding follow because vec3 must start on a sixteen-byte boundary, position runs sixteen to twenty-eight, four more padding bytes follow, uv runs thirty-two to forty, the feature id forty to forty-four, and four bytes of tail padding push the stride to forty-eight. Field order alone has cost fifty percent more memory.</desc>
+  <defs>
+    <marker id="align-offsets-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="907" height="278" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">BYTE OFFSET</text>
+  <text x="110" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="174" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="238" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">8</text>
+  <text x="302" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">12</text>
+  <text x="366" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">16</text>
+  <text x="430" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">20</text>
+  <text x="494" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">24</text>
+  <text x="558" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">28</text>
+  <text x="622" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">32</text>
+  <text x="686" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">36</text>
+  <text x="750" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">40</text>
+  <text x="814" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">44</text>
+  <text x="878" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">48</text>
+  <rect x="110" y="62" width="64" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="142" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">pos.x</text>
+  <rect x="174" y="62" width="64" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="206" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">pos.y</text>
+  <rect x="238" y="62" width="64" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="270" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">pos.z</text>
+  <rect x="302" y="62" width="64" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="334" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">elev</text>
+  <rect x="366" y="62" width="64" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="398" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">uv.x</text>
+  <rect x="430" y="62" width="64" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="462" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">uv.y</text>
+  <rect x="494" y="62" width="64" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="526" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">f_id</text>
+  <rect x="558" y="62" width="64" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="590" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">Ordered</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">32 B stride</text>
+  <text x="110" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">elevation slots into the vec3 trailing pad — it costs nothing</text>
+  <rect x="110" y="172" width="64" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="142" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">elev</text>
+  <rect x="174" y="172" width="192" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="270" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad 12 B</text>
+  <rect x="366" y="172" width="64" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="398" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">pos.x</text>
+  <rect x="430" y="172" width="64" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="462" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">pos.y</text>
+  <rect x="494" y="172" width="64" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="526" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">pos.z</text>
+  <rect x="558" y="172" width="64" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="590" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad</text>
+  <rect x="622" y="172" width="64" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="654" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">uv.x</text>
+  <rect x="686" y="172" width="64" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="718" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">uv.y</text>
+  <rect x="750" y="172" width="64" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="782" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">f_id</text>
+  <rect x="814" y="172" width="64" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="846" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad</text>
+  <text x="24" y="190" font-size="12" font-weight="700" fill="currentColor">Naive</text>
+  <text x="24" y="207" font-size="10.5" fill="currentColor" opacity="0.8">48 B stride</text>
+  <text x="110" y="248" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">a scalar declared before a vec3 forces 12 bytes of alignment padding</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.75">Write the offsets down as constants and derive both the WGSL struct and the host-side packer from them.</text>
+</svg>
+<figcaption>Declaration order is a memory decision. Putting the scalar after the vector lets it occupy padding the alignment rule was going to reserve anyway; putting it first buys twelve bytes of nothing on every vertex in the buffer.</figcaption>
+</figure>
 
 Start from the data, not the shader. A tile-index record needs two corners, an elevation range, and a level. Written as a WGSL struct with the byte offsets computed by hand, the padding requirement becomes visible rather than implicit.
 
@@ -221,6 +293,49 @@ const transformed = device.createBuffer({
 ```
 
 ## Memory and performance implications
+
+<figure>
+<svg viewBox="0 0 872 336" role="img" aria-labelledby="align-vram-t align-vram-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="align-vram-t">What a layout choice costs across forty million points</title>
+  <desc id="align-vram-d">A bar chart in mebibytes showing resident video memory for a forty million point cloud under three layouts. An array of vec3 f32 uses a sixteen byte stride: 480 mebibytes of coordinate payload plus 160 mebibytes of pure padding, 640 in total. A structure-of-arrays layout holding three separate f32 arrays uses twelve bytes per point with no padding, 480 mebibytes. Dropping elevation entirely and storing an array of vec2 f32 uses eight bytes per point, 320 mebibytes. A dashed marker at 512 mebibytes marks a common integrated-GPU budget: only the last two layouts fit under it.</desc>
+  <defs>
+    <marker id="align-vram-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="872" height="336" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">FORTY MILLION POINTS · RESIDENT MiB</text>
+  <line x1="597" y1="40" x2="597" y2="248" stroke="var(--coral)" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text x="597" y="32" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.85">integrated GPU budget</text>
+  <rect x="142.0" y="58" width="426.7" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <rect x="568.7" y="58" width="142.2" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">vec3 f32 array</text>
+  <text x="24" y="92" font-size="11.5" font-weight="700" fill="currentColor">16 B stride</text>
+  <text x="721" y="83" font-size="11" fill="currentColor" opacity="0.9">640 MiB</text>
+  <rect x="142.0" y="126" width="426.7" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">3 × f32 arrays</text>
+  <text x="24" y="160" font-size="11.5" font-weight="700" fill="currentColor">12 B stride</text>
+  <text x="579" y="151" font-size="11" fill="currentColor" opacity="0.9">480 MiB</text>
+  <rect x="142.0" y="194" width="284.4" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">vec2 f32 array</text>
+  <text x="24" y="228" font-size="11.5" font-weight="700" fill="currentColor">8 B stride</text>
+  <text x="436" y="219" font-size="11" fill="currentColor" opacity="0.9">320 MiB</text>
+  <line x1="142" y1="256" x2="782" y2="256" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="142" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="249" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">120</text>
+  <text x="355" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">240</text>
+  <text x="462" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">360</text>
+  <text x="569" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">480</text>
+  <text x="675" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">600</text>
+  <text x="782" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">720 MiB</text>
+  <rect x="142" y="295" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="159" y="304" font-size="10" fill="currentColor" opacity="0.85">coordinate payload</text>
+  <rect x="279" y="295" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="296" y="304" font-size="10" fill="currentColor" opacity="0.85">alignment padding</text>
+  <text x="24" y="330" font-size="10.5" fill="currentColor" opacity="0.78">Structure-of-arrays also reads better: one workgroup streams one attribute contiguously.</text>
+</svg>
+<figcaption>The padding bar is the whole argument. A hundred and sixty mebibytes buys nothing — no extra precision, no extra attribute — and it is the difference between fitting inside a modest VRAM budget and not.</figcaption>
+</figure>
 
 Alignment is not only a correctness rule; it sets the VRAM cost and the bandwidth ceiling of a spatial application. The decisive number is how many useful bytes survive per record after padding.
 

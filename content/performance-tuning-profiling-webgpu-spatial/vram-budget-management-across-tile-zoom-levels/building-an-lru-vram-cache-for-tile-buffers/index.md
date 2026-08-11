@@ -14,6 +14,49 @@ The exact sub-problem here is the data structure that holds resident tiles and d
 
 ## Runnable reference implementation
 
+<figure>
+<svg viewBox="0 0 601 430" role="img" aria-labelledby="lru-ops-t lru-ops-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="lru-ops-t">The four operations an LRU tile cache has to get right</title>
+  <desc id="lru-ops-d">Four operations in the order they run. A lookup on a cache hit moves the entry to the most-recently-used end and returns its buffer, touching no GPU state. A miss allocates a buffer, and this is the point at which the budget is checked. Eviction, triggered by that check, walks from the least-recently-used end and destroys entries until enough bytes are free — and must skip any entry still referenced by an in-flight submission. Insertion records the new entry with its byte size, because the budget is counted in bytes and not in entries.</desc>
+  <defs>
+    <marker id="lru-ops-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="601" height="430" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">LRU CACHE · FOUR OPERATIONS</text>
+  <circle cx="36" cy="78" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="195" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="156" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Lookup — hit</text>
+  <text x="156" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">move to most-recently-used</text>
+  <text x="279" y="82" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">no GPU work at all</text>
+  <circle cx="36" cy="174" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="139" width="195" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="156" y="165" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Lookup — miss</text>
+  <text x="156" y="187" text-anchor="middle" font-size="10.5" fill="var(--ink)">check the byte budget first</text>
+  <text x="279" y="178" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">before allocating, not after</text>
+  <line x1="155" y1="115" x2="155" y2="133" stroke="currentColor" stroke-width="2" marker-end="url(#lru-ops-a)"/>
+  <circle cx="36" cy="268" r="12" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.6"/>
+  <text x="36" y="272" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="234" width="195" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="156" y="260" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Evict from the LRU end</text>
+  <text x="156" y="282" text-anchor="middle" font-size="10.5" fill="var(--ink)">destroy until bytes fit</text>
+  <text x="279" y="272" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">skip entries still in flight</text>
+  <line x1="155" y1="210" x2="155" y2="228" stroke="currentColor" stroke-width="2" marker-end="url(#lru-ops-a)"/>
+  <circle cx="36" cy="364" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="368" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">4</text>
+  <rect x="58" y="329" width="195" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="156" y="355" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Insert with its byte size</text>
+  <text x="156" y="377" text-anchor="middle" font-size="10.5" fill="var(--ink)">budget counts bytes, not entries</text>
+  <text x="279" y="368" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">tiles differ in size by 10×</text>
+  <line x1="155" y1="305" x2="155" y2="323" stroke="currentColor" stroke-width="2" marker-end="url(#lru-ops-a)"/>
+  <text x="24" y="418" font-size="10.5" fill="currentColor" opacity="0.78">Destroying a buffer that a submitted command buffer still references is a use-after-free the validator will catch.</text>
+</svg>
+<figcaption>The last note is the one that catches people. An entry-count cache holding sixty tiles can be holding anywhere from 40 to 400 mebibytes depending on which tiles they are, which means the budget it enforces is not a budget.</figcaption>
+</figure>
+
 The cache is a `Map<string, Node>` for lookup plus an intrusive doubly linked list whose head is the most-recently-used tile and whose tail is the least. Touching a tile unlinks it and relinks it at the head; evicting removes the tail. Eviction runs to a low watermark rather than to exactly the capacity, so a burst of admits does not force a destroy on every single insert. Destruction is deferred behind `queue.onSubmittedWorkDone()` so it never frees a buffer a queued pass still reads.
 
 ```typescript
@@ -185,6 +228,40 @@ function renderFrame(
 
 ## Parameter reference
 
+<figure>
+<svg viewBox="0 0 550 234" role="img" aria-labelledby="lru-fail-t lru-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="lru-fail-t">Cache pathologies and what causes each one</title>
+  <desc id="lru-fail-d">A table of three cache pathologies with cause and fix. Thrashing, where the same tiles are evicted and re-fetched every frame, means the working set is larger than the budget, and the fix is to lower the maximum zoom level held rather than to raise the budget. A cache that grows past its limit means eviction is counting entries while the budget is in bytes, and the fix is to track bytes per entry. A validation error on destroy means an evicted buffer was still referenced by an in-flight submission, and the fix is to defer the destroy until the fence for that submission resolves.</desc>
+  <defs>
+    <marker id="lru-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="550" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">CACHE PATHOLOGY · CAUSE · FIX</text>
+  <text x="284" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Cause</text>
+  <text x="446" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Fix</text>
+  <line x1="24" y1="70" x2="526" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">thrashing every frame</text>
+  <rect x="210" y="81" width="149" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="284" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">working set &gt; budget</text>
+  <rect x="371" y="81" width="149" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="446" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">cap the zoom depth</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">grows past the limit</text>
+  <rect x="210" y="123" width="149" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="284" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">counting entries, not bytes</text>
+  <rect x="371" y="123" width="149" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="446" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">track bytes per entry</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">validation error on destroy</text>
+  <rect x="210" y="165" width="149" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="284" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">still in flight</text>
+  <rect x="371" y="165" width="149" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="446" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">defer to the fence</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">Log evictions per second — a healthy cache evicts in bursts after a zoom, not continuously.</text>
+</svg>
+<figcaption>Thrashing is the one worth naming carefully, because raising the budget makes it disappear on the developer’s machine and reappear on everyone else’s. The real fix is to make the working set smaller.</figcaption>
+</figure>
+
 Every tunable value in the cache, with guidance for tiled spatial workloads. These tables scroll horizontally on narrow viewports.
 
 | Parameter | Typical value | Spatial-workload guidance |
@@ -200,6 +277,48 @@ Every tunable value in the cache, with guidance for tiled spatial workloads. The
 The high/low watermark gap is the parameter that bites first: set high and low too close and every admit past the ceiling triggers an eviction of roughly one tile, so the border tiles of a steady pan are destroyed and rebuilt every frame. A 0.2 gap (0.9/0.7) lets each eviction pass reclaim a batch, amortizing the cost across many subsequent admits.
 
 ## Failure modes
+
+<figure>
+<svg viewBox="0 0 888 168" role="img" aria-labelledby="lru-order-t lru-order-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="lru-order-t">One eviction pass across the recency list</title>
+  <desc id="lru-order-d">A strip of twelve cache entries ordered from least recently used on the left to most recently used on the right. The budget is exceeded by 38 mebibytes, so eviction walks from the left. The first three entries are evicted, freeing 44 mebibytes. The fourth entry is skipped because it is still referenced by an in-flight submission, and the walk stops as soon as enough bytes are free, leaving the remaining eight entries untouched.</desc>
+  <defs>
+    <marker id="lru-order-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="888" height="168" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ENTRY</text>
+  <text x="115" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="177" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">1</text>
+  <text x="239" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">2</text>
+  <text x="301" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">3</text>
+  <text x="363" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="425" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">5</text>
+  <text x="487" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">6</text>
+  <text x="549" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">7</text>
+  <text x="611" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">8</text>
+  <text x="673" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">9</text>
+  <text x="735" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">10</text>
+  <text x="797" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">11</text>
+  <text x="859" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">12</text>
+  <rect x="115" y="62" width="62" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="146" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">e1</text>
+  <rect x="177" y="62" width="62" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="208" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">e2</text>
+  <rect x="239" y="62" width="62" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="270" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">e3</text>
+  <rect x="301" y="62" width="62" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="332" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">skip</text>
+  <rect x="363" y="62" width="496" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="611" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">untouched — budget satisfied</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">Entries</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">LRU → MRU</text>
+  <text x="115" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">e1–e3 free 44 MiB; e4 is skipped because a submission still references it</text>
+  <text x="24" y="156" font-size="10.5" fill="currentColor" opacity="0.75">Skipped entries stay at the LRU end and are the first candidates on the next pass.</text>
+</svg>
+<figcaption>The walk stops the moment the budget is met, which keeps eviction proportional to the overage rather than to the cache size — and it skips rather than blocks on in-flight entries, so a busy frame never stalls the allocator.</figcaption>
+</figure>
 
 - **Use-after-destroy on a fast pan.** Calling `destroy()` inline in `evictToLow` instead of deferring through `reclaim` frees a buffer a queued draw still references, and the validator reports a destroyed-resource error on the next `submit`. Detection: a `GPUValidationError` naming a destroyed buffer, typically one frame after a rapid pan. Fix: keep destruction in `reclaim`, gated on `queue.onSubmittedWorkDone()`, as written.
 - **Eviction thrash from a narrow watermark gap.** A `highWatermark` and `lowWatermark` set too close force one eviction per admit, so `set` destroys and the loop immediately rebuilds the same tiles. Detection: a sawtooth in `sizeBytes` and a spike in per-frame buffer builds. Fix: widen the gap to at least 0.15–0.2 of capacity so each eviction reclaims a batch.

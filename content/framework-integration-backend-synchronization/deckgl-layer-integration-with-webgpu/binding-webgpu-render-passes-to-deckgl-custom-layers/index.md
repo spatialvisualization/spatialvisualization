@@ -22,6 +22,7 @@ The governing rule: deck.gl's `LayerManager` schedules *when* you draw; your lay
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="940" height="580" fill="var(--canvas,#fbf8f2)"/>
   <!-- persistent cache -->
   <rect x="300" y="24" width="360" height="66" rx="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2" stroke-dasharray="6 4"/>
   <text x="480" y="50" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--violet)">Cache · built once in initializeState</text>
@@ -230,6 +231,45 @@ The whole binding hinges on three decisions that are easy to get wrong: `loadOp:
 
 ## Parameter and Configuration Reference
 
+<figure>
+<svg viewBox="0 0 592 276" role="img" aria-labelledby="dgb-state-t dgb-state-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="dgb-state-t">Render state the overlay pass must match, and what happens if it does not</title>
+  <desc id="dgb-state-d">A table of four pieces of render state that a WebGPU overlay pass shares with the host renderer. The colour attachment format must match the swap chain format or pipeline creation fails outright. The depth attachment format and its compare function must match or the overlay z-fights with the basemap. The loadOp must be load rather than clear or the overlay erases everything drawn before it. The blend state must be premultiplied alpha to match how the host composited its own layers, or the overlay looks washed out over transparent basemap tiles.</desc>
+  <defs>
+    <marker id="dgb-state-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="592" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">SHARED RENDER STATE · MISMATCH SYMPTOMS</text>
+  <text x="276" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Must be</text>
+  <text x="442" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">If it is not</text>
+  <line x1="24" y1="70" x2="525" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Colour format</text>
+  <rect x="199" y="81" width="154" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="276" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">the swap chain format</text>
+  <rect x="365" y="81" width="154" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="442" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">pipeline creation fails</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Depth format + compare</text>
+  <rect x="199" y="123" width="154" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="276" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">identical to the host</text>
+  <rect x="365" y="123" width="154" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="442" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">z-fighting with the basemap</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">loadOp</text>
+  <rect x="199" y="165" width="154" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="276" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">"load"</text>
+  <rect x="365" y="165" width="154" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="442" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">the overlay clears the map</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Blend</text>
+  <rect x="199" y="207" width="154" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="276" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">premultiplied alpha</text>
+  <rect x="365" y="207" width="154" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="442" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">washed-out edges</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">Read the formats from the host renderer at runtime — hard-coding them survives exactly one library upgrade.</text>
+</svg>
+<figcaption>Only the first of these fails loudly. The other three produce a map that renders and looks wrong, which is why they are worth checking deliberately rather than discovering by screenshot comparison.</figcaption>
+</figure>
+
 Every tunable referenced above, with guidance for typical spatial workloads.
 
 <div style="overflow-x:auto">
@@ -285,6 +325,45 @@ readBuffer.unmap();
 The `timestamp-query` feature must be requested at device creation; on adapters that lack it, fall back to CPU marks and treat the number as an upper bound.
 
 ## Failure Modes Specific to This Binding
+
+<figure>
+<svg viewBox="0 0 876 254" role="img" aria-labelledby="dgb-fail-t dgb-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="dgb-fail-t">Deciding whether the overlay owns the pass or joins one</title>
+  <desc id="dgb-fail-d">A decision diagram. The question asks whether the host renderer exposes its command encoder and render pass to a custom layer. On the yes branch the overlay records into the host pass, which means it shares the depth buffer and composites correctly with no extra attachment, and it must not call submit. On the no branch the overlay opens its own render pass against the same texture with loadOp set to load, which preserves what the host drew but gives up the shared depth buffer, so the overlay has to be drawn strictly after everything it should appear above.</desc>
+  <defs>
+    <marker id="dgb-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="876" height="254" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">OWN THE PASS, OR JOIN ONE?</text>
+  <rect x="24" y="100" width="248" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="148" y="126" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Does the host expose its encoder?</text>
+  <text x="148" y="148" text-anchor="middle" font-size="10.5" fill="var(--ink)">a custom layer draw hook</text>
+  <rect x="314" y="46" width="248" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="438" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Record into the host pass</text>
+  <text x="438" y="94" text-anchor="middle" font-size="10.5" fill="var(--ink)">shared depth, correct blending</text>
+  <path d="M276 135 L293 135 L293 80" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#dgb-fail-a)"/>
+  <line x1="293" y1="80" x2="308" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#dgb-fail-a)"/>
+  <text x="280" y="72" font-size="10" font-style="italic" fill="currentColor" opacity="0.85">yes</text>
+  <rect x="604" y="46" width="248" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="728" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Never call submit</text>
+  <text x="728" y="94" text-anchor="middle" font-size="10.5" fill="var(--ink)">the host owns the submission</text>
+  <line x1="566" y1="80" x2="598" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#dgb-fail-a)"/>
+  <rect x="314" y="155" width="248" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="438" y="181" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Open a pass with loadOp "load"</text>
+  <text x="438" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">same texture, preserved contents</text>
+  <path d="M276 135 L293 135 L293 190" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#dgb-fail-a)"/>
+  <line x1="293" y1="190" x2="308" y2="190" stroke="currentColor" stroke-width="2" marker-end="url(#dgb-fail-a)"/>
+  <text x="280" y="182" font-size="10" font-style="italic" fill="currentColor" opacity="0.85">no</text>
+  <rect x="604" y="155" width="248" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="728" y="181" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Draw strictly last</text>
+  <text x="728" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">no shared depth to sort with</text>
+  <line x1="566" y1="190" x2="598" y2="190" stroke="currentColor" stroke-width="2" marker-end="url(#dgb-fail-a)"/>
+  <text x="24" y="244" font-size="10.5" fill="currentColor" opacity="0.78">If both paths are available, take the shared pass — the depth buffer is worth more than the isolation.</text>
+</svg>
+<figcaption>Calling <code>submit</code> from inside a host-driven draw hook is the single most common way to break this integration: the host has already recorded work into that encoder, and submitting early splits the frame into two submissions that no longer share ordering.</figcaption>
+</figure>
 
 **Cleared frame — your layer erases deck.gl's other layers.** Symptom: every layer drawn before yours vanishes, leaving only your geometry on a transparent canvas. Cause: `loadOp: "clear"` on the colour attachment. Fix: use `loadOp: "load"` so the pass composites onto the existing frame. If you genuinely need a clear, you have ordered the layer wrong — it must be the first to draw.
 

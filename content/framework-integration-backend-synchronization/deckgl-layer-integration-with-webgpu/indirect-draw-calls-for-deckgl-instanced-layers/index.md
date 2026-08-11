@@ -16,6 +16,41 @@ An indirect draw breaks the round-trip by moving the count into GPU memory. Inst
 
 ## Runnable reference implementation
 
+<figure>
+<svg viewBox="0 0 813 168" role="img" aria-labelledby="dgi-indirect-t dgi-indirect-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="dgi-indirect-t">The five u32 values an indirect draw buffer holds</title>
+  <desc id="dgi-indirect-d">A byte strip of twenty bytes divided into five four-byte slots, which is the exact layout drawIndirect expects. The first slot is the vertex count per instance. The second is the instance count, and this is the value a compute pass writes so the CPU never has to learn how many instances survived culling. The third is the first vertex offset and the fourth the first instance offset, both normally zero. A fifth slot is shown greyed because drawIndexedIndirect adds a base-vertex field, so the two variants have different strides.</desc>
+  <defs>
+    <marker id="dgi-indirect-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="813" height="168" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">SLOT</text>
+  <text x="137" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="267" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">1</text>
+  <text x="397" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">2</text>
+  <text x="527" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">3</text>
+  <text x="657" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="787" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">5</text>
+  <rect x="137" y="62" width="130" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="202" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">vertexCount</text>
+  <rect x="267" y="62" width="130" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="332" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">instanceCount</text>
+  <rect x="397" y="62" width="130" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="462" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">firstVertex</text>
+  <rect x="527" y="62" width="130" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="592" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">firstInstance</text>
+  <rect x="657" y="62" width="130" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="722" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">indexed only</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">drawIndirect</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">16 B · 4 values</text>
+  <text x="137" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">the compute pass writes slot 2 — the CPU never learns the survivor count</text>
+  <text x="24" y="156" font-size="10.5" fill="currentColor" opacity="0.75">drawIndexedIndirect uses a five-value, 20-byte layout — the strides differ, so the offsets do too.</text>
+</svg>
+<figcaption>Only the second slot is interesting. Everything else is constant for the life of the layer, which means the compute pass writes four bytes at a fixed offset and the draw call picks the number up on the GPU with no round trip at all.</figcaption>
+</figure>
+
 The indirect args buffer holds the five `u32` fields `drawIndexedIndirect` expects — `indexCount`, `instanceCount`, `firstIndex`, `baseVertex`, `firstInstance` — in a 20-byte block. The four constant fields are seeded once at layer setup; only `instanceCount` changes per frame, and it is reset to zero on the CPU (a single 4-byte `writeBuffer` at offset 4) and then incremented on the GPU by the cull pass. The per-instance centers are uploaded exactly once. The buffer carries three usages at the same time: `INDIRECT` so the render pass can read draw args from it, `STORAGE` so the compute pass can write into it, and `COPY_DST` so the CPU can seed constants and reset the count.
 
 ```typescript
@@ -161,6 +196,7 @@ The instance vertex shader indexes `visible[instance_index]` to recover the orig
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="300" fill="var(--canvas,#fbf8f2)"/>
   <!-- CPU-gated row -->
   <text x="30" y="34" font-size="12.5" font-weight="600" fill="currentColor">CPU-gated draw — attribute re-upload every frame</text>
   <g font-size="10" text-anchor="middle">
@@ -193,6 +229,40 @@ The instance vertex shader indexes `visible[instance_index]` to recover the orig
 </figure>
 
 ## Parameter reference
+
+<figure>
+<svg viewBox="0 0 541 234" role="img" aria-labelledby="dgi-fail-t dgi-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="dgi-fail-t">Indirect draw failures and what they look like</title>
+  <desc id="dgi-fail-d">A table of three indirect-draw failures with cause and fix. Nothing rendering at all usually means the instance count slot was never written this frame, so it still holds zero, and the fix is to zero and rewrite it in the same encoder. Rendering the previous frame’s instance count means the compute pass that writes it was recorded after the draw, and the fix is to record it before the render pass. A validation error naming the indirect buffer means it lacks INDIRECT usage or the offset is not four-byte aligned, and the fix is in the buffer descriptor.</desc>
+  <defs>
+    <marker id="dgi-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="541" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">INDIRECT DRAW · SYMPTOM · FIX</text>
+  <text x="247" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Cause</text>
+  <text x="419" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Fix</text>
+  <line x1="24" y1="70" x2="505" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">nothing renders</text>
+  <rect x="167" y="81" width="160" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="247" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">instance count still zero</text>
+  <rect x="339" y="81" width="160" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="419" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">write it every frame</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">last frame’s count</text>
+  <rect x="167" y="123" width="160" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="247" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">compute recorded after draw</text>
+  <rect x="339" y="123" width="160" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="419" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">record compute first</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">validation error</text>
+  <rect x="167" y="165" width="160" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="247" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">missing INDIRECT usage</text>
+  <rect x="339" y="165" width="160" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="419" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">fix the descriptor</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">Initialise the buffer with a sane vertex count at creation so a missing write fails visibly, not silently.</text>
+</svg>
+<figcaption>The first row catches almost everyone once: an indirect buffer created and never written is a legal buffer full of zeros, and a draw of zero instances is a legal draw that renders nothing and reports no error.</figcaption>
+</figure>
 
 Every structural value in the implementation above, with guidance for instanced spatial layers. These tables scroll horizontally on narrow viewports.
 

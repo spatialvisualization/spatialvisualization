@@ -1,10 +1,11 @@
-{% from "icons.njk" import renderIcon, home, architecture, compute, integration %}
+{% from "icons.njk" import renderIcon, home, architecture, compute, integration, sun, moon %}
 <header class="site-header" role="banner">
   <div class="container site-header__inner">
     <a href="{{ site.url }}/" class="brand" aria-label="{{ site.title }} — home">
       <img class="brand__mark" src="/assets/icons/logo.svg" alt="" width="36" height="36" loading="eager" decoding="async"/>
       <span class="brand__text">{{ site.shortTitle }}</span>
     </a>
+    <div class="site-header__end">
     <nav class="site-nav" aria-label="Primary">
       <ul class="site-nav__list">
         <li>
@@ -29,5 +30,11 @@
         {% endfor %}
       </ul>
     </nav>
+    <button class="theme-toggle" type="button" data-theme-toggle
+            aria-label="Switch to dark theme" title="Switch to dark theme" aria-pressed="false">
+      <span class="theme-toggle__sun">{{ sun("theme-toggle__icon") }}</span>
+      <span class="theme-toggle__moon">{{ moon("theme-toggle__icon") }}</span>
+    </button>
+    </div>
   </div>
 </header>

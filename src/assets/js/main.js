@@ -154,7 +154,46 @@
     });
   }
 
-  // ---------- 6. Service worker ----------
+  // ---------- 6. Theme toggle ----------
+  // The <head> script has already applied any stored choice. This only has to
+  // keep the button's label honest and flip the attribute on click. With no
+  // stored choice the attribute is absent and the stylesheet's
+  // prefers-color-scheme block is in charge, so "current" is read from the
+  // media query rather than assumed to be light.
+  function bindThemeToggle() {
+    const btn = document.querySelector("[data-theme-toggle]");
+    if (!btn) return;
+    const root = document.documentElement;
+    const prefersDark = () =>
+      window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const current = () => root.getAttribute("data-theme") || (prefersDark() ? "dark" : "light");
+
+    function label() {
+      const dark = current() === "dark";
+      const text = dark ? "Switch to light theme" : "Switch to dark theme";
+      btn.setAttribute("aria-label", text);
+      btn.setAttribute("title", text);
+      btn.setAttribute("aria-pressed", dark ? "true" : "false");
+    }
+
+    btn.addEventListener("click", () => {
+      const next = current() === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("theme", next); } catch (e) { /* private mode */ }
+      label();
+    });
+
+    // Follow the OS while the reader has not expressed a preference.
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      const onChange = () => { if (!root.hasAttribute("data-theme")) label(); };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
+    label();
+  }
+
+  // ---------- 7. Service worker ----------
   function registerSW() {
     if (!("serviceWorker" in navigator)) return;
     if (location.protocol !== "https:" && location.hostname !== "localhost") return;
@@ -174,6 +213,7 @@
 
   function init() {
     bindCopyButtons();
+    bindThemeToggle();
     bindTaskCheckboxes();
     convertFaqToAccordion();
     maybeLoadMermaid();

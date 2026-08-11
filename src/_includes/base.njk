@@ -27,9 +27,10 @@
   <link rel="manifest" href="/manifest.webmanifest"/>
 
   {# Theme + Chromium PWA #}
-  <meta name="theme-color" content="{{ site.themeColor }}"/>
+  <meta name="theme-color" content="{{ site.themeColor }}" media="(prefers-color-scheme: light)"/>
+  <meta name="theme-color" content="#0f171b" media="(prefers-color-scheme: dark)"/>
   <meta name="application-name" content="{{ site.shortTitle }}"/>
-  <meta name="color-scheme" content="light"/>
+  <meta name="color-scheme" content="light dark"/>
 
   {# Apple PWA #}
   <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -63,7 +64,23 @@
   <style>
     /* Inline critical: hide unstyled flash before main CSS loads */
     html { background: #fbf8f2; }
+    @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { background: #0f171b; } }
+    html[data-theme="dark"] { background: #0f171b; }
   </style>
+  <script>
+    /* Resolve the theme before the first paint so a reader who chose dark
+       never sees a cream flash. Stored choice wins; otherwise the OS
+       preference is left to the stylesheet's prefers-color-scheme block,
+       and no attribute is written at all. */
+    (function () {
+      try {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) { /* private mode: fall back to the OS preference */ }
+    })();
+  </script>
   <link rel="stylesheet" href="/assets/css/main.css?v={{ assets.mainCss }}"/>
 
   {# JSON-LD: WebSite for home; TechArticle + BreadcrumbList for content pages. #}

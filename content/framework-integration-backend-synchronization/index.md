@@ -21,6 +21,7 @@ The architectural transition from WebGL's implicit, globally managed state machi
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="436" fill="var(--canvas,#fbf8f2)"/>
   <!-- panels -->
   <rect x="16" y="40" width="300" height="150" rx="12" fill="none" stroke="var(--violet)" stroke-width="2" stroke-dasharray="5 4"/>
   <text x="166" y="62" text-anchor="middle" font-size="14" font-weight="700" fill="var(--violet)">Framework control plane</text>
@@ -86,6 +87,48 @@ The diagram above captures the single most important rule of the architecture: d
 
 ## Decoupling Framework Reactivity from GPU Resource Lifecycles
 
+<figure>
+<svg viewBox="0 0 599 318" role="img" aria-labelledby="fi-boundary-t fi-boundary-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="fi-boundary-t">What lives on each side of the reactivity boundary</title>
+  <desc id="fi-boundary-d">A table splitting application state into two columns: what a framework may own, and what must stay outside its reactivity system. Camera parameters, layer visibility flags and style settings are plain values that belong in framework state. The GPU device, buffers, textures, pipelines and bind groups must be held outside it, in a plain reference, because a reactive proxy wraps every property access and a framework re-render must never imply a resource rebuild.</desc>
+  <defs>
+    <marker id="fi-boundary-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="599" height="318" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">THE REACTIVITY BOUNDARY</text>
+  <text x="268" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Framework state</text>
+  <text x="402" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Held outside</text>
+  <line x1="24" y1="70" x2="469" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Camera and viewport</text>
+  <rect x="207" y="81" width="122" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="268" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">yes — plain values</text>
+  <text x="402" y="101" text-anchor="middle" font-size="10.5" fill="currentColor">—</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Layer visibility and style</text>
+  <rect x="207" y="123" width="122" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="268" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">yes — plain values</text>
+  <text x="402" y="143" text-anchor="middle" font-size="10.5" fill="currentColor">—</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">GPUDevice and queue</text>
+  <rect x="207" y="165" width="122" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="268" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">never</text>
+  <rect x="341" y="165" width="122" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="402" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">one module-level ref</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Buffers and textures</text>
+  <rect x="207" y="207" width="122" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="268" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">never</text>
+  <rect x="341" y="207" width="122" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="402" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">a resource registry</text>
+  <text x="24" y="269" font-size="11.5" font-weight="700" fill="currentColor">Pipelines and bind groups</text>
+  <rect x="207" y="249" width="122" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="268" y="269" text-anchor="middle" font-size="10.5" fill="var(--ink)">never</text>
+  <rect x="341" y="249" width="122" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="402" y="269" text-anchor="middle" font-size="10.5" fill="var(--ink)">built once, memoized</text>
+  <text x="24" y="308" font-size="10.5" fill="currentColor" opacity="0.78">A reactive proxy around a GPUBuffer does not error — it just makes every access slower and every diff wrong.</text>
+</svg>
+<figcaption>The rule is simple to state and easy to break by accident: anything the framework may proxy, diff or serialise has to be a value, and anything with a GPU handle has to be a reference the framework never looks inside.</figcaption>
+</figure>
+
 Declarative UI frameworks operate on ephemeral component trees that mount, update, and unmount in response to user interaction. Conversely, the `GPUDevice`, its `GPUQueue`, command encoders, and pipeline layouts require persistent, long-lived allocation that is established once during [device initialization for GIS workloads](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/initializing-webgpu-devices-for-gis-workloads/). The primary integration challenge is preventing framework garbage collection and reactive diffing from fragmenting GPU memory or triggering unnecessary pipeline recompilation.
 
 ### The control-plane / data-plane contract
@@ -137,6 +180,47 @@ Both major reactive frameworks impose the same constraint from different directi
 Component frameworks face identical recycling constraints from the watcher side. [Vue Wrapper Patterns for Spatial Components](https://www.spatialvisualization.org/framework-integration-backend-synchronization/vue-wrapper-patterns-for-spatial-components/) shows how to encapsulate device initialization inside composable lifecycle hooks while isolating render passes from reactive watchers, so a `watchEffect` that fires on viewport change never re-enters the render loop. The architectural boundary is identical in both: the framework manages viewport configuration, layer toggles, and pointer handlers; the GPU manager owns buffer pools, shader modules, and queue submission. This isolation prevents reactive re-entrancy stalls and guarantees deterministic disposal without relying on framework-level finalizers, whose timing is unspecified and unsafe for VRAM reclamation.
 
 ## High-Throughput Backend Synchronization & Binary Transport
+
+<figure>
+<svg viewBox="0 0 881 336" role="img" aria-labelledby="fi-transport-t fi-transport-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="fi-transport-t">Payload size for one million points across three transports</title>
+  <desc id="fi-transport-d">A bar chart in mebibytes comparing what one million points with an x, y and one attribute cost on the wire under three encodings. GeoJSON with text coordinates costs about 96 mebibytes. Arrow with f64 coordinates costs about 24 mebibytes. Arrow with f32 coordinates, which is what the GPU will store anyway, costs about 12 mebibytes. The last of these needs no client-side parsing at all, because the bytes are already in the layout the buffer expects.</desc>
+  <defs>
+    <marker id="fi-transport-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="881" height="336" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ONE MILLION POINTS ON THE WIRE · MiB</text>
+  <rect x="151.0" y="58" width="614.4" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">GeoJSON</text>
+  <text x="24" y="92" font-size="11.5" font-weight="700" fill="currentColor">text coordinates</text>
+  <text x="775" y="83" font-size="11" fill="currentColor" opacity="0.9">96 MiB + parse</text>
+  <rect x="151.0" y="126" width="153.6" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Arrow</text>
+  <text x="24" y="160" font-size="11.5" font-weight="700" fill="currentColor">f64 columns</text>
+  <text x="315" y="151" font-size="11" fill="currentColor" opacity="0.9">24 MiB + convert</text>
+  <rect x="151.0" y="194" width="76.8" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Arrow</text>
+  <text x="24" y="228" font-size="11.5" font-weight="700" fill="currentColor">f32 columns</text>
+  <text x="238" y="219" font-size="11" fill="currentColor" opacity="0.9">12 MiB, no parse</text>
+  <line x1="151" y1="256" x2="791" y2="256" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="151" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="279" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">20</text>
+  <text x="407" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">40</text>
+  <text x="535" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">60</text>
+  <text x="663" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">80</text>
+  <text x="791" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">100 MiB</text>
+  <rect x="151" y="295" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="168" y="304" font-size="10" fill="currentColor" opacity="0.85">text, must be parsed</text>
+  <rect x="296" y="295" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="313" y="304" font-size="10" fill="currentColor" opacity="0.85">binary, must be narrowed</text>
+  <rect x="464" y="295" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="481" y="304" font-size="10" fill="currentColor" opacity="0.85">binary, upload as-is</text>
+  <text x="24" y="330" font-size="10.5" fill="currentColor" opacity="0.78">Narrow to f32 on the server, where it is one column cast, not in the browser on the main thread.</text>
+</svg>
+<figcaption>The size difference is the visible part; the parse cost is the expensive part. Text coordinates have to be turned into numbers on the main thread before anything can be uploaded, and that work scales with the payload while the f32 path has none of it.</figcaption>
+</figure>
 
 Spatial datasets routinely exceed the bandwidth and parsing limits of JSON or RESTful polling. WebGPU's performance ceiling is only reachable when the backend delivers data in formats that already match GPU memory layouts. This means abandoning string serialization in favor of structured binary payloads and direct buffer-mapping strategies.
 
@@ -206,6 +290,40 @@ Using `mappedAtCreation: true` collapses allocation and the first write into one
 
 ## Adapting Established Spatial Visualization Engines
 
+<figure>
+<svg viewBox="0 0 588 234" role="img" aria-labelledby="fi-engines-t fi-engines-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="fi-engines-t">How each engine lets a WebGPU pass in</title>
+  <desc id="fi-engines-d">A table comparing three established engines on how a WebGPU pass integrates with them. deck.gl exposes a custom layer API and a shared canvas, so a compute result can drive an instanced draw with no separate context. CesiumJS exposes primitives and a scene graph but keeps its own render loop, so integration means driving primitives from a compute result rather than sharing a pass. MapLibre exposes a custom layer hook with a shared depth buffer, so an overlay pass can interleave with basemap rendering if the camera matrices are kept in step.</desc>
+  <defs>
+    <marker id="fi-engines-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="588" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ENGINE INTEGRATION SURFACES</text>
+  <text x="201" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Integration point</text>
+  <text x="379" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">What you keep</text>
+  <line x1="24" y1="70" x2="468" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">deck.gl</text>
+  <rect x="118" y="81" width="166" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="201" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">custom layer + shared canvas</text>
+  <rect x="296" y="81" width="166" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="379" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">one context, one pass</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">CesiumJS</text>
+  <rect x="118" y="123" width="166" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="201" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">primitives + scene graph</text>
+  <rect x="296" y="123" width="166" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="379" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">its render loop</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">MapLibre</text>
+  <rect x="118" y="165" width="166" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="201" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">custom layer hook</text>
+  <rect x="296" y="165" width="166" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="379" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">a shared depth buffer</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">Whichever surface you use, the camera matrix has to come from the engine — never recompute it alongside.</text>
+</svg>
+<figcaption>The differences matter more than the similarities. Sharing a canvas means sharing a device and a frame; driving primitives from the outside means two loops that have to be kept in step, and that is a different engineering problem with different failure modes.</figcaption>
+</figure>
+
 Migrating existing WebGL mapping libraries to WebGPU rarely justifies a full rewrite. The productive path is an incremental adapter layer that translates existing layer definitions into WebGPU pipeline descriptors while the legacy engine continues to own camera math, picking, and UI. Both adapters in this section route geometry through a [compute pipeline](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/webgpu-compute-vs-render-pipeline-fundamentals/) before rasterization, keeping attribute processing on the GPU.
 
 For declarative layer management, [deck.gl Layer Integration with WebGPU](https://www.spatialvisualization.org/framework-integration-backend-synchronization/deckgl-layer-integration-with-webgpu/) intercepts the layer lifecycle and binds custom render passes and bind groups to deck.gl's attribute manager. By exploiting indirect draw calls and structured buffer arrays, per-instance attribute uploads that previously stalled the CPU on every camera change are replaced by a single indirect dispatch, which matters most during continuous zoom and rotate where deck.gl would otherwise re-pack attributes each frame.
@@ -223,6 +341,7 @@ The two adapter paths and the backend stream converge on a single synchronized f
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="472" fill="var(--canvas,#fbf8f2)"/>
   <!-- lifelines -->
   <g stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 5">
     <line x1="110" y1="74" x2="110" y2="446"/>
@@ -278,6 +397,34 @@ The two adapter paths and the backend stream converge on a single synchronized f
 
 ## Production Deployment & Cross-Browser Strategies
 
+## One device, many components
+
+The single most consequential architectural decision in any framework integration is where the `GPUDevice` lives, and the answer is always the same: one per page, created above the component tree, injected downward and owned by nothing that can unmount.
+
+The reasoning is not about tidiness. Two devices cannot share a buffer. A page showing a choropleth and an inset overview of the same dataset will, with a device per component, hold two copies of that dataset in VRAM and upload it twice, and neither component has any way of discovering the other. The same applies to pipelines: a render pipeline compiled against one device is unusable on another, so the compilation cost is paid once per device rather than once per page.
+
+Ownership also decides what happens on loss. A device is lost when a driver resets, when the tab is backgrounded long enough to be discarded, or when the application calls `destroy()`. If the device is owned by a provider, recovery is one code path: re-acquire, rebuild the capability record, and let every subscriber rebuild its own resources from it. If it is owned per component, recovery is N code paths that all have to agree, and in practice they drift.
+
+The provider should expose three things and nothing more — the device, the capability record derived from it, and a subscription for loss and recovery. Exposing the queue directly invites components to submit their own command buffers, which fragments the frame into several submissions and loses the ordering guarantee that makes compute-to-render hand-off free.
+
+## Two clocks, and keeping them in step
+
+Every integration in this section has the same underlying shape: a framework with its own update cycle on one side, a GPU with its own frame cycle on the other, and a boundary where the two have to agree without blocking each other. Naming that explicitly makes the individual patterns easier to derive.
+
+The framework's clock is driven by state changes and is bursty — nothing for a second, then a hundred updates when a filter panel opens. The GPU's clock is driven by `requestAnimationFrame` and is regular. Connecting them naively, by doing GPU work inside the framework's update handler, couples a regular cycle to a bursty one and produces exactly the stutter that integrations are notorious for.
+
+The pattern that works is to let framework updates write into a plain mutable staging object and to let the animation frame read it. A camera change sets `pending.camera` and nothing else; the next frame notices, writes the uniform, and clears the flag. Ten camera changes between two frames collapse into one uniform write, for free, because the last writer wins and no intermediate state was ever uploaded.
+
+That indirection also solves the ordering problem. Everything the GPU does happens in one place, at one time, in a known order, regardless of how many components asked for it or in what sequence. Debugging a frame becomes reading one function rather than tracing an event cascade through a component tree.
+
+## Where the backend fits
+
+The third participant is the server, and its job in a WebGPU pipeline is narrower than it usually is: produce bytes the GPU can store without transformation. Everything the client would otherwise have to do per record — reprojecting, narrowing `f64` to `f32`, filtering, reordering into the struct layout the shader expects — is a vectorised column operation on the server and a loop over millions of objects in the browser.
+
+That reframing changes what a good API looks like. A REST endpoint returning GeoJSON is a poor fit not because the format is verbose but because it is record-oriented: the client must walk it. An endpoint returning Arrow IPC with columns already cast to the shader's types is a good fit because the client's work is bounded by bandwidth rather than by row count.
+
+It also changes where filtering belongs. A filter applied on the server reduces bytes on the wire; a filter applied in the browser costs a full pass over data that has already been paid for. The exception is a filter that changes per frame in response to the user — those belong on the GPU, in a compute pass, where they cost a predicate evaluation rather than a network round trip.
+
 WebGPU's explicit validation model improves stability but introduces strict compatibility constraints across browsers, drivers, and operating systems. Production deployments must budget for feature detection, shader-translation differences, and distributed caching to hold consistent rendering performance.
 
 ### Frame and memory budgets
@@ -328,13 +475,16 @@ Edge caching cuts first-frame latency for binary spatial payloads: pre-warming C
 
 ## Where to Go Next
 
-This area is organized around four integration surfaces. Each page below is a self-contained walkthrough with runnable code:
+This area is organized around six integration surfaces. Each page below is a self-contained walkthrough with runnable code:
 
 - [React State Hydration for GPU Contexts](https://www.spatialvisualization.org/framework-integration-backend-synchronization/react-state-hydration-for-gpu-contexts/) — bridge React's concurrent render model to the command encoder without main-thread stalls or VRAM fragmentation.
 - [Vue Wrapper Patterns for Spatial Components](https://www.spatialvisualization.org/framework-integration-backend-synchronization/vue-wrapper-patterns-for-spatial-components/) — encapsulate device lifecycle in composables and isolate render passes from reactive watchers.
 - [deck.gl Layer Integration with WebGPU](https://www.spatialvisualization.org/framework-integration-backend-synchronization/deckgl-layer-integration-with-webgpu/) — route deck.gl layer attributes through WebGPU render passes and indirect draws.
 - [CesiumJS Mapping Pipeline Optimization](https://www.spatialvisualization.org/framework-integration-backend-synchronization/cesiumjs-mapping-pipeline-optimization/) — refactor Cesium tile loading for async shader compilation and persistent buffer mapping.
 - [Python-to-GPU Streaming with Arrow & GeoParquet](https://www.spatialvisualization.org/framework-integration-backend-synchronization/python-to-gpu-streaming-with-arrow-geoparquet/) — read GeoParquet with PyArrow and stream columnar buffers whose byte layout matches the GPU buffer the client maps.
+- [MapLibre and Mapbox WebGPU Interop](https://www.spatialvisualization.org/framework-integration-backend-synchronization/maplibre-and-mapbox-webgpu-interop/) — putting a WebGPU pass inside a host frame: the custom layer hook, matching the camera exactly, and the state the overlay must not disturb.
+
+A last word on testing an integration. The behaviours that break here — a leaked buffer, a doubled device, a stale camera — are all invisible in a screenshot and all visible in a counter. Expose three numbers from the provider in development builds: live resource count, total allocated bytes, and submissions in flight. Mount the map, unmount it, mount it again, and watch whether the first two return to their baseline. That thirty-second check catches more integration bugs than any amount of visual review, because it tests the lifecycle rather than the frame.
 
 ## Conclusion
 

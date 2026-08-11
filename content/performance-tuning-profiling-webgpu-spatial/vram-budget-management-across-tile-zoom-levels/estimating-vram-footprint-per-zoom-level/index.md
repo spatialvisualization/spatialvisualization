@@ -24,6 +24,45 @@ Because $N_{\text{view}}$ depends only on the viewport, the footprint is roughly
 
 ## Runnable reference implementation
 
+<figure>
+<svg viewBox="0 0 942 168" role="img" aria-labelledby="est-parts-t est-parts-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="est-parts-t">What one tile actually costs in VRAM</title>
+  <desc id="est-parts-d">A single strip divides one resident vector tile’s memory into its parts, totalling 4.6 mebibytes. Vertex positions account for 1.9 mebibytes, per-vertex attributes for 1.2, the index buffer for 0.9, the compacted survivor list for 0.4, and alignment padding across all four buffers for 0.2. Only the first three are usually counted in a naive estimate, which is why measured usage routinely exceeds the estimate by about fifteen percent.</desc>
+  <defs>
+    <marker id="est-parts-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="942" height="168" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">0.1 MiB</text>
+  <text x="90" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="180" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">5</text>
+  <text x="270" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">10</text>
+  <text x="360" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">15</text>
+  <text x="450" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">20</text>
+  <text x="540" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">25</text>
+  <text x="630" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">30</text>
+  <text x="720" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">35</text>
+  <text x="810" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">40</text>
+  <text x="900" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">45</text>
+  <rect x="90" y="62" width="342" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="261" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">positions 1.9</text>
+  <rect x="432" y="62" width="216" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="540" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">attributes 1.2</text>
+  <rect x="648" y="62" width="162" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="729" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">indices 0.9</text>
+  <rect x="810" y="62" width="72" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="846" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">list</text>
+  <rect x="882" y="62" width="36" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="900" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">One tile</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">4.6 MiB</text>
+  <text x="90" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">the last two are what a naive estimate leaves out — about 13% of the total</text>
+  <text x="24" y="156" font-size="10.5" fill="currentColor" opacity="0.75">Track allocations through one helper so the estimate is measured rather than derived.</text>
+</svg>
+<figcaption>Estimating from the source data size alone undercounts by whatever the derived buffers cost, and those grow with the pipeline rather than with the data. Count what is allocated, not what was downloaded.</figcaption>
+</figure>
+
 The functions below compute tiles-in-view, per-tile footprint, and the resident total, then sweep a zoom range to produce a peak that includes the two-level transition overlap. Every byte count is rounded up to the allocation granularity so the estimate matches what the driver actually reserves rather than the logical data size.
 
 ```typescript
@@ -131,6 +170,36 @@ Because `tilesInView` folds in the device pixel ratio, a high-DPI display quietl
 
 ## Parameter reference
 
+<figure>
+<svg viewBox="0 0 515 276" role="img" aria-labelledby="est-fail-t est-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="est-fail-t">Why a VRAM estimate comes in under the truth</title>
+  <desc id="est-fail-d">A table of four sources of under-estimation with their typical magnitude. Alignment padding on every buffer adds a few percent. Derived buffers such as compacted index lists and per-tile uniforms add ten to twenty percent. Driver-side allocation granularity, which rounds every allocation up to a page, adds a few percent more on many small buffers. Render targets and depth attachments are not per-tile at all but are commonly forgotten entirely, and on a large canvas they are tens of mebibytes.</desc>
+  <defs>
+    <marker id="est-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="515" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">WHERE AN ESTIMATE GOES WRONG</text>
+  <text x="260" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Typical magnitude</text>
+  <line x1="24" y1="70" x2="324" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Alignment padding</text>
+  <rect x="201" y="81" width="117" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="260" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">2–5%</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Derived buffers</text>
+  <rect x="201" y="123" width="117" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="260" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">10–20%</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Allocation granularity</text>
+  <rect x="201" y="165" width="117" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="260" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">2–6%</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Render targets forgotten</text>
+  <rect x="201" y="207" width="117" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="260" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">tens of MiB, flat</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">Budget the flat costs separately from the per-tile costs — they behave differently under zoom.</text>
+</svg>
+<figcaption>The last row is not a percentage and that is the point: it does not scale with the tile count, so it disappears from a per-tile model entirely and then shows up as a fixed shortfall that looks like a mystery.</figcaption>
+</figure>
+
 Every input to the footprint model, with guidance for tiled spatial workloads. These tables scroll horizontally on narrow viewports.
 
 | Parameter | Typical value | Spatial-workload guidance |
@@ -147,6 +216,54 @@ Every input to the footprint model, with guidance for tiled spatial workloads. T
 The device pixel ratio is the input that bites first: it is easy to model the footprint in CSS pixels, see a comfortable 30 MiB, and then lose the device on a retina display where the real resident set is 120 MiB. Always resolve the canvas to device pixels before calling `tilesInView`. For authoritative wording on the buffer size and alignment limits these estimates must respect, consult the [W3C WebGPU specification](https://www.w3.org/TR/webgpu/).
 
 ## Failure modes
+
+<figure>
+<svg viewBox="0 0 848 472" role="img" aria-labelledby="est-growth-t est-growth-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="est-growth-t">How the tile count grows as the viewport goes one level deeper</title>
+  <desc id="est-growth-d">A bar chart of tiles needed to cover one fixed viewport at five successive zoom levels, on a logarithmic-looking progression: 6 tiles at the base level, 12 one level deeper, 20 at two levels, 36 at three and 64 at four. Because tile size in bytes stays roughly constant, resident memory tracks this count directly, which is why a budget expressed in tiles has to be re-derived whenever the maximum zoom depth changes.</desc>
+  <defs>
+    <marker id="est-growth-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="848" height="472" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">TILES COVERING ONE VIEWPORT</text>
+  <rect x="118.0" y="58" width="54.9" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Base level</text>
+  <text x="183" y="83" font-size="11" fill="currentColor" opacity="0.9">6 tiles</text>
+  <rect x="118.0" y="126" width="109.7" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">+1 level</text>
+  <text x="238" y="151" font-size="11" fill="currentColor" opacity="0.9">12 tiles</text>
+  <rect x="118.0" y="194" width="182.9" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">+2 levels</text>
+  <text x="311" y="219" font-size="11" fill="currentColor" opacity="0.9">20 tiles</text>
+  <rect x="118.0" y="262" width="329.1" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="280" font-size="11.5" font-weight="700" fill="currentColor">+3 levels</text>
+  <text x="457" y="287" font-size="11" fill="currentColor" opacity="0.9">36 tiles</text>
+  <rect x="118.0" y="330" width="585.1" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="348" font-size="11.5" font-weight="700" fill="currentColor">+4 levels</text>
+  <text x="713" y="355" font-size="11" fill="currentColor" opacity="0.9">64 tiles</text>
+  <line x1="118" y1="392" x2="758" y2="392" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="118" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="209" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">10</text>
+  <text x="301" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">20</text>
+  <text x="392" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">30</text>
+  <text x="484" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">40</text>
+  <text x="575" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">50</text>
+  <text x="667" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">60</text>
+  <text x="758" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">70 tiles</text>
+  <rect x="118" y="431" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="135" y="440" font-size="10" fill="currentColor" opacity="0.85">cheap</text>
+  <rect x="194" y="431" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="211" y="440" font-size="10" fill="currentColor" opacity="0.85">moderate</text>
+  <rect x="286" y="431" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="303" y="440" font-size="10" fill="currentColor" opacity="0.85">watch it</text>
+  <rect x="371" y="431" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="388" y="440" font-size="10" fill="currentColor" opacity="0.85">dominates</text>
+  <text x="24" y="466" font-size="10.5" fill="currentColor" opacity="0.78">Counts assume a 2×2 subdivision and a viewport that does not change aspect — adjust for your grid.</text>
+</svg>
+<figcaption>Each extra level of retained depth costs roughly as much as everything above it put together. A budget that holds five levels is really a budget for the deepest one, plus a rounding error.</figcaption>
+</figure>
 
 - **Under-count from CSS pixels.** Modeling the viewport in CSS pixels rather than device pixels ignores `devicePixelRatio`, so the estimate is a quarter of reality on a 2× display and the budget admits four times too many tiles. Detection: the device is lost on high-DPI hardware but not on a standard monitor at the same zoom. Fix: multiply canvas dimensions by `window.devicePixelRatio` before calling `tilesInView`.
 - **Ignoring the transition peak.** Sizing the ceiling to a single level's `residentBytes` misses that a zoom crossing holds two levels resident at once, so VRAM briefly doubles and the largest allocation fails. Detection: device loss only at the instant of a zoom step, never during a steady pan. Fix: size `capacityBytes` to `peakTransitionBytes`, which sums each adjacent level pair.

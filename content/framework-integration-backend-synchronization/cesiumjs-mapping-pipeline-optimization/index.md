@@ -23,6 +23,7 @@ A production CesiumJS scene that streams city-scale `Cesium3DTileset` data — m
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="920" height="410" fill="var(--canvas,#fbf8f2)"/>
   <text x="389" y="34" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-deep)">Data plane — one direction, GPU-resident</text>
   <!-- stage 1: backend -->
   <rect x="18" y="64" width="152" height="92" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
@@ -82,6 +83,54 @@ Before implementing the patterns below, confirm the following are in place:
 4. **Data format assumptions.** Source tiles are standard 3D Tiles (`b3dm`, `i3dm`, `pnts`) or a glTF derivative whose bounding volumes and instance transforms can be extracted server-side. Coordinates are ECEF (Earth-Centered, Earth-Fixed) `f64` on the backend and downcast to `f32` relative to a tileset origin before transport, avoiding precision loss across the wire.
 
 ## Architecture Shift & Pipeline Bottlenecks
+
+<figure>
+<svg viewBox="0 0 874 268" role="img" aria-labelledby="cs-bottleneck-t cs-bottleneck-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cs-bottleneck-t">Where a 3D Tiles frame spends its time before and after the shift</title>
+  <desc id="cs-bottleneck-d">A bar chart in milliseconds comparing one frame of a 3D Tiles scene under two arrangements. In the default arrangement, tile decode on the main thread costs 6.8 milliseconds, per-tile transform on the CPU costs 5.4, upload costs 3.1 and draw costs 4.2, totalling 19.5 milliseconds and overrunning the frame. After moving transform and level-of-detail selection into a compute pass, decode still costs 6.8 milliseconds but runs in a worker, transform falls to 0.9 on the GPU, upload falls to 1.4 because only new tiles move, and draw is unchanged at 4.2 — a total of 7.5 milliseconds on the main thread.</desc>
+  <defs>
+    <marker id="cs-bottleneck-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="874" height="268" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ONE 3D TILES FRAME · ms</text>
+  <line x1="650" y1="40" x2="650" y2="180" stroke="var(--coral)" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text x="650" y="32" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.85">frame budget</text>
+  <rect x="144.0" y="58" width="207.2" height="42" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <rect x="351.2" y="58" width="164.6" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <rect x="515.8" y="58" width="94.5" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <rect x="610.3" y="58" width="128.0" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Default</text>
+  <text x="24" y="92" font-size="11.5" font-weight="700" fill="currentColor">CPU transform</text>
+  <text x="748" y="83" font-size="11" fill="currentColor" opacity="0.9">19.5 ms</text>
+  <rect x="144.0" y="126" width="27.4" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <rect x="171.4" y="126" width="42.7" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <rect x="214.1" y="126" width="128.0" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Compute pass</text>
+  <text x="24" y="160" font-size="11.5" font-weight="700" fill="currentColor">worker decode</text>
+  <text x="352" y="151" font-size="11" fill="currentColor" opacity="0.9">7.5 ms on the main thread</text>
+  <line x1="144" y1="188" x2="784" y2="188" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="144" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="235" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">3</text>
+  <text x="327" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">6</text>
+  <text x="418" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">9</text>
+  <text x="510" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">12</text>
+  <text x="601" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">15</text>
+  <text x="693" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">18</text>
+  <text x="784" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">21 ms</text>
+  <rect x="144" y="227" width="11" height="11" rx="2" fill="var(--violet-soft)" stroke="var(--violet)"/>
+  <text x="161" y="236" font-size="10" fill="currentColor" opacity="0.85">decode (main thread)</text>
+  <rect x="291" y="227" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="308" y="236" font-size="10" fill="currentColor" opacity="0.85">transform + LOD</text>
+  <rect x="419" y="227" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="436" y="236" font-size="10" fill="currentColor" opacity="0.85">upload</text>
+  <rect x="497" y="227" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="514" y="236" font-size="10" fill="currentColor" opacity="0.85">draw</text>
+  <text x="24" y="262" font-size="10.5" fill="currentColor" opacity="0.78">Modelled proportions for a mid-sized city tileset; the decode cost scales with new tiles, not resident ones.</text>
+</svg>
+<figcaption>Two changes account for nearly all of it: the decode leaves the main thread, and the transform stops being per-tile CPU work. Neither makes the GPU do anything clever — they move work off the critical path.</figcaption>
+</figure>
 
 Traditional CesiumJS relies on CPU-side tile parsing and fragmented WebGL draw calls that serialize geometry processing on the main thread. The primary bottlenecks emerge during `Cesium3DTileset` traversal, where JavaScript heap allocations, synchronous bounding-volume checks, and matrix transformations stall frame pacing. By decoupling tile parsing from rendering and routing spatial attribute transformations through WebGPU compute shaders, the CPU serialization overhead disappears. This realignment is the core of [Framework Integration & Backend Synchronization](https://www.spatialvisualization.org/framework-integration-backend-synchronization/), where spatial data flows from backend streams into GPU-accessible buffers without intermediate DOM or JS object creation.
 
@@ -295,15 +344,52 @@ Copy `resolveBuffer` into a `MAP_READ` buffer to read the four `uint64` nanoseco
 
 ## Failure Modes & Diagnostics
 
+<figure>
+<svg viewBox="0 0 561 234" role="img" aria-labelledby="cs-fail-t cs-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cs-fail-t">Symptoms when Cesium and the compute pass disagree</title>
+  <desc id="cs-fail-d">A table of three integration failures with cause and fix. Tiles rendering at the wrong scale means the compute pass applied a transform in a different coordinate frame from the one Cesium is using, and the fix is to read the model matrix from the tile rather than recomputing it. Tiles flickering as they load means the CPU evicted a source tile while the GPU was still transforming it, and the fix is to hold the eviction until onSubmittedWorkDone resolves. Geometry that is correct but one frame behind the camera means the transform uniform was written after the dispatch was recorded, and the fix is to write it first in the same encoder.</desc>
+  <defs>
+    <marker id="cs-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="561" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">CESIUM INTEROP · SYMPTOM · FIX</text>
+  <text x="272" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Cause</text>
+  <text x="448" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Fix</text>
+  <line x1="24" y1="70" x2="537" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">wrong scale or offset</text>
+  <rect x="189" y="81" width="165" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="272" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">mismatched coordinate frame</text>
+  <rect x="366" y="81" width="165" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="448" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">read Cesium’s model matrix</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">tiles flicker on load</text>
+  <rect x="189" y="123" width="165" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="272" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">eviction races the GPU</text>
+  <rect x="366" y="123" width="165" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="448" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">hold until the fence resolves</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">geometry lags a frame</text>
+  <rect x="189" y="165" width="165" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="272" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">uniform written after dispatch</text>
+  <rect x="366" y="165" width="165" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="448" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">write it first, same encoder</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">Every one of these is an ordering problem, and all three are fixed inside one command encoder.</text>
+</svg>
+<figcaption>The eviction race is the one that survives review most often, because it only appears under memory pressure — a tileset that fits comfortably in the cache never triggers it, and a production dataset does.</figcaption>
+</figure>
+
 - **`GPUValidationError` on buffer binding.** Almost always a usage-flag mismatch — a tile buffer created without `STORAGE`, or the indirect args buffer missing `INDIRECT`. The validation message names the binding index; cross-check it against the bind-group layout. Catch these by wrapping submits in `device.pushErrorScope('validation')` during development.
 - **Skewed or exploded instances.** A struct-alignment drift between the Python `TILE_FORMAT` and the WGSL `TileMetadata` — typically the missing `_pad` `u32` before `transform`. Detect by dumping the first record's bytes on both sides and diffing; the matrix should start at byte offset 32.
 - **Overflowing `visible_instances` (`OperationError` / silent clipping).** The `atomicAdd` counter exceeds the buffer's instance capacity when more tiles pass culling than allocated. Clamp the write (`if (out_idx >= MAX_VISIBLE) { return; }`) and size the buffer from a measured high-water mark, not the average.
 - **`device lost`.** A driver reset under sustained dispatch load or a TDR timeout on a too-large workgroup count. Listen on `device.lost`, then re-acquire the adapter and rebuild buffers through the same initialization path used at bootstrap — and route to the WebGL renderer if re-acquisition fails, per the [fallback routing](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/browser-support-fallback-routing-strategies/) strategy.
 - **Stale frustum culling artifacts.** The `CameraUniforms` buffer was written after the compute pass was already encoded for the frame. Ensure the uniform write is submitted on the queue before the cull dispatch that consumes it.
 
+One organisational note before the detail pages. Cesium keeps its own render loop and its own notion of when a frame begins, so an integration that also drives `requestAnimationFrame` has two loops racing. Register the compute work as a pre-render listener on the Cesium scene instead, and the ordering becomes explicit: Cesium tells you a frame is starting, the compute pass runs, and the primitives Cesium then draws read results that are current for exactly that frame. Two loops is the root cause of most of the lag and flicker reported against this integration.
+
 ## Deeper Implementation References
 
 - [Syncing Cesium 3D Tiles with WebGPU compute buffers](https://www.spatialvisualization.org/framework-integration-backend-synchronization/cesiumjs-mapping-pipeline-optimization/syncing-cesium-3d-tiles-with-webgpu-compute-buffers/) — staging-buffer interop, `b3dm`/`i3dm`/`pnts` decode, and the byte-exact contract between the Python packer and the compute storage layout.
+- [Driving Cesium Primitives from a WebGPU Compute Result](https://www.spatialvisualization.org/framework-integration-backend-synchronization/cesiumjs-mapping-pipeline-optimization/driving-cesium-primitives-from-a-webgpu-compute-result/) — the pre-render hook that makes two render loops one, and the fence that keeps them in step.
 
 ## Related
 

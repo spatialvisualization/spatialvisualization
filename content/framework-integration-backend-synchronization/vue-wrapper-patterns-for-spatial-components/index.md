@@ -22,6 +22,7 @@ The governing principle mirrors the one used on the [React state hydration](http
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="920" height="480" fill="var(--canvas,#fbf8f2)"/>
   <!-- control-plane panel -->
   <rect x="16" y="44" width="300" height="318" rx="12" fill="none" stroke="var(--violet)" stroke-width="2" stroke-dasharray="5 4"/>
   <text x="166" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="var(--violet)">Vue Composition API — control plane</text>
@@ -88,6 +89,45 @@ Before applying these patterns, you should be comfortable with:
 6. **Data assumptions** — spatial state reaching the GPU is expressible as flat typed arrays (`Float32Array`, `Uint32Array`). Reactive objects describing layers and camera are fine; the *payloads* they reference must be packed before they touch a buffer.
 
 ## Reactivity Boundaries: API Reference
+
+<figure>
+<svg viewBox="0 0 577 276" role="img" aria-labelledby="vu-reactivity-t vu-reactivity-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="vu-reactivity-t">Which Vue primitive each piece of map state needs</title>
+  <desc id="vu-reactivity-d">A table matching four kinds of map state to the Vue primitive that suits it. Camera parameters that change every frame need shallowRef, so the object identity changes without Vue walking into it. GPU handles need markRaw, which tells Vue never to make the object reactive at all. Layer configuration objects that a template renders need a normal ref, because deep reactivity is what makes the template update. Derived values such as a visible layer count need computed, which caches until its inputs change.</desc>
+  <defs>
+    <marker id="vu-reactivity-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="577" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">MAP STATE · VUE PRIMITIVE</text>
+  <text x="264" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Primitive</text>
+  <text x="456" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Why</text>
+  <line x1="24" y1="70" x2="553" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Camera, per frame</text>
+  <rect x="173" y="81" width="181" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="264" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">shallowRef</text>
+  <rect x="366" y="81" width="181" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="456" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">identity changes, no deep walk</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">GPUDevice, buffers</text>
+  <rect x="173" y="123" width="181" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="264" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">markRaw</text>
+  <rect x="366" y="123" width="181" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="456" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">never proxy a GPU handle</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Layer configuration</text>
+  <rect x="173" y="165" width="181" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="264" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">ref</text>
+  <rect x="366" y="165" width="181" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="456" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">the template needs deep updates</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Derived counts</text>
+  <rect x="173" y="207" width="181" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="264" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">computed</text>
+  <rect x="366" y="207" width="181" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="456" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">cached until inputs change</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">markRaw at the point of creation, not at the point of use — a handle only has to be proxied once.</text>
+</svg>
+<figcaption>The second row is the one that bites. Vue will happily wrap a <code>GPUBuffer</code> in a reactive proxy, nothing will error, and every property read from then on goes through a getter — which is both slower and, when the proxy is passed back into a WebGPU call, sometimes rejected outright.</figcaption>
+</figure>
 
 There is no single rule for "make it reactive." The correct wrapper picks a reactivity primitive per value based on whether Vue needs to track it, how often it changes, and whether it is a GPU handle that must never be proxied. Choosing wrong is the most common cause of frame-time spikes during interaction.
 
@@ -295,6 +335,44 @@ For binary tile ingest at scale, the staging-buffer path documented in [CesiumJS
 - **Frame budget.** Target the full hydrate → compute → render chain under 16 ms (60 Hz) or 8 ms (120 Hz). Uniform hydration should consume well under 1 ms; if it does not, a reactive value has leaked into the render path.
 
 ## Failure Modes and Diagnostics
+
+<figure>
+<svg viewBox="0 0 571 386" role="img" aria-labelledby="vu-lifecycle-t vu-lifecycle-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="vu-lifecycle-t">Where a composable’s work belongs in the Vue lifecycle</title>
+  <desc id="vu-lifecycle-d">Three lifecycle positions. Device acquisition and pipeline creation belong in onMounted, because they are asynchronous and must not block setup. Watchers on the camera and on layer props belong in the composable body, registered once, and they write uniforms rather than triggering re-renders. Resource destruction belongs in onScopeDispose rather than onUnmounted, because a composable used inside another composable may be disposed without its host component unmounting.</desc>
+  <defs>
+    <marker id="vu-lifecycle-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="571" height="386" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">COMPOSABLE LIFECYCLE · THREE POSITIONS</text>
+  <circle cx="36" cy="87" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="91" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="157" height="86" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="136" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">onMounted</text>
+  <text x="136" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">acquire the device</text>
+  <text x="136" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">build pipelines</text>
+  <text x="241" y="91" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">async, must not block setup</text>
+  <circle cx="36" cy="199" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="156" width="157" height="86" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="136" y="182" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Composable body</text>
+  <text x="136" y="204" text-anchor="middle" font-size="10.5" fill="var(--ink)">watch camera and props</text>
+  <text x="136" y="221" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">write uniforms, not state</text>
+  <text x="241" y="203" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">registered exactly once</text>
+  <line x1="136" y1="132" x2="136" y2="150" stroke="currentColor" stroke-width="2" marker-end="url(#vu-lifecycle-a)"/>
+  <circle cx="36" cy="311" r="12" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.6"/>
+  <text x="36" y="315" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="268" width="157" height="86" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="136" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">onScopeDispose</text>
+  <text x="136" y="316" text-anchor="middle" font-size="10.5" fill="var(--ink)">destroy every resource</text>
+  <text x="241" y="315" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">fires even without an unmount</text>
+  <line x1="136" y1="244" x2="136" y2="262" stroke="currentColor" stroke-width="2" marker-end="url(#vu-lifecycle-a)"/>
+  <text x="24" y="374" font-size="10.5" fill="currentColor" opacity="0.78">A composable that is only ever used directly in a component sees no difference — until someone nests it.</text>
+</svg>
+<figcaption>The third position is the Vue-specific trap. <code>onUnmounted</code> is tied to a component; <code>onScopeDispose</code> is tied to the reactive scope, which is what a composable actually lives in, and using the wrong one leaks whenever a composable is disposed independently of its host.</figcaption>
+</figure>
 
 - **`GPUValidationError` on `writeBuffer`** — offset or size is not a multiple of 4, or the write exceeds the buffer's allocated size. Cause: a typed-array layout that ignored alignment, or a buffer sized for the wrong vector type. Fix: recheck packing against the [memory alignment](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/memory-alignment-for-spatial-data-buffers/) rules and assert `data.byteLength + offset <= buffer.size`. Wrap suspect regions in `device.pushErrorScope('validation')` / `popErrorScope()` during development to surface the exact call.
 - **Reactivity stall during camera drag** — frame time spikes whenever the user pans. Cause: a `GPUBuffer` or coordinate array bound to `ref`/`reactive`, so each access hits a proxy trap and each mutation schedules a re-render. Detect with the Vue DevTools timeline (renders firing on pointermove); fix by moving the handle to `shallowRef` and keeping the array non-reactive.

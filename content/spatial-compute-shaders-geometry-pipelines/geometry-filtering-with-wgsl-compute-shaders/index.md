@@ -14,7 +14,7 @@ Picture a vector tile server that hands the browser a 4-million-feature road net
 
 This is one stage of [Spatial Compute Shaders & Geometry Pipelines](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/). Filtering sits at the front of that flow: it ingests the raw uploaded geometry and emits a compacted index buffer that downstream passes consume. Because a compute pass is a distinct GPU program — not a fragment shader masquerading as one — the mental model here builds directly on the [compute versus render pipeline fundamentals](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/webgpu-compute-vs-render-pipeline-fundamentals/), and it assumes you have already negotiated a `GPUDevice` during [WebGPU device initialization for GIS workloads](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/initializing-webgpu-devices-for-gis-workloads/).
 
-<svg viewBox="0 0 780 392" role="img" aria-labelledby="gf-flow-t gf-flow-d" xmlns="http://www.w3.org/2000/svg" style="max-width:760px;margin:1.5rem auto;display:block;font-family:inherit">
+<svg viewBox="0 0 812 392" role="img" aria-labelledby="gf-flow-t gf-flow-d" xmlns="http://www.w3.org/2000/svg" style="max-width:792px;margin:1.5rem auto;display:block;font-family:inherit">
   <title id="gf-flow-t">GPU geometry-filter data flow with no CPU round-trip</title>
   <desc id="gf-flow-d">Two Structure-of-Arrays input buffers — a bounds buffer of vec4 float32 extents and an attrs buffer of packed u32 flags — feed a single WGSL compute pass running at workgroup size 256. The pass evaluates a bounding-box overlap test and an attribute-bit test per primitive; survivors call atomicAdd on a count buffer to claim a unique slot and scatter their original index into a compacted valid_indices buffer. The compacted buffer branches with no CPU round-trip into a render pass that binds it as zero-copy vertex input and an aggregation pass for density grids and centroids; only the atomic count is optionally copied back to the CPU as a diagnostic.</desc>
   <defs>
@@ -22,27 +22,30 @@ This is one stage of [Spatial Compute Shaders & Geometry Pipelines](https://www.
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="812" height="392" fill="var(--canvas,#fbf8f2)"/>
   <!-- lane labels -->
   <text x="24" y="26" font-size="12" letter-spacing="1.5" fill="currentColor" opacity="0.6">INPUT · STRUCTURE-OF-ARRAYS</text>
-  <text x="558" y="26" font-size="12" letter-spacing="1.5" fill="currentColor" opacity="0.6">COMPACTION STATE</text>
+  <text x="590" y="26" font-size="12" letter-spacing="1.5" fill="currentColor" opacity="0.6">COMPACTION STATE</text>
   <!-- connectors -->
   <g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#gf-arr)">
     <line x1="208" y1="92" x2="274" y2="112"/>
     <line x1="208" y1="168" x2="274" y2="152"/>
-    <line x1="492" y1="104" x2="556" y2="78"/>
-    <line x1="492" y1="174" x2="556" y2="174"/>
-    <path d="M657 206 L657 234 L520 234 L520 270"/>
-    <path d="M657 234 L690 234 L690 270"/>
+    <line x1="492" y1="104" x2="588" y2="78"/>
+    <line x1="492" y1="174" x2="588" y2="174"/>
+    <path d="M689 206 L689 234 L520 234 L520 270"/>
+    <path d="M689 234 L722 234 L722 270"/>
   </g>
   <!-- diagnostic dashed branch -->
   <g stroke="currentColor" stroke-width="1.5" fill="none" stroke-dasharray="4 4" opacity="0.7" marker-end="url(#gf-arr)">
-    <line x1="657" y1="58" x2="657" y2="40"/>
+    <line x1="689" y1="58" x2="689" y2="40"/>
   </g>
-  <text x="657" y="34" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.7" text-anchor="middle">optional: copy count → CPU (diagnostic only)</text>
+  <text x="689" y="34" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.7" text-anchor="middle">optional: copy count → CPU (diagnostic only)</text>
   <!-- edge labels -->
   <g font-size="11" font-style="italic" fill="currentColor" opacity="0.78">
-    <text x="524" y="84" text-anchor="middle">atomicAdd → slot</text>
-    <text x="524" y="166" text-anchor="middle">scatter index</text>
+    <text x="540" y="64" text-anchor="middle">atomicAdd</text>
+    <text x="540" y="76" text-anchor="middle">→ slot</text>
+    <text x="540" y="156" text-anchor="middle">scatter</text>
+    <text x="540" y="168" text-anchor="middle">index</text>
   </g>
   <!-- boxes -->
   <g stroke-width="2" text-anchor="middle">
@@ -66,21 +69,21 @@ This is one stage of [Spatial Compute Shaders & Geometry Pipelines](https://www.
       <text x="383" y="194" font-weight="600" opacity="1">if (pass) → claim slot</text>
     </g>
     <!-- counter (gold) -->
-    <rect x="558" y="58" width="198" height="52" rx="9" fill="var(--gold,#d99b27)" fill-opacity="0.14" stroke="var(--gold,#d99b27)"/>
-    <text x="657" y="80" font-size="12.5" font-weight="600" fill="currentColor" font-family="ui-monospace,Menlo,Consolas,monospace">count: atomic&lt;u32&gt;</text>
-    <text x="657" y="98" font-size="10.5" fill="currentColor" opacity="0.85">unique write slot</text>
+    <rect x="590" y="58" width="198" height="52" rx="9" fill="var(--gold,#d99b27)" fill-opacity="0.14" stroke="var(--gold,#d99b27)"/>
+    <text x="689" y="80" font-size="12.5" font-weight="600" fill="currentColor" font-family="ui-monospace,Menlo,Consolas,monospace">count: atomic&lt;u32&gt;</text>
+    <text x="689" y="98" font-size="10.5" fill="currentColor" opacity="0.85">unique write slot</text>
     <!-- compacted (teal) -->
-    <rect x="558" y="140" width="198" height="66" rx="9" fill="var(--teal,#156a73)" fill-opacity="0.12" stroke="var(--teal,#156a73)"/>
-    <text x="657" y="166" font-size="13" font-weight="600" fill="currentColor">valid_indices</text>
-    <text x="657" y="186" font-size="10.5" fill="currentColor" opacity="0.85" font-family="ui-monospace,Menlo,Consolas,monospace">array&lt;u32&gt; · compacted</text>
+    <rect x="590" y="140" width="198" height="66" rx="9" fill="var(--teal,#156a73)" fill-opacity="0.12" stroke="var(--teal,#156a73)"/>
+    <text x="689" y="166" font-size="13" font-weight="600" fill="currentColor">valid_indices</text>
+    <text x="689" y="186" font-size="10.5" fill="currentColor" opacity="0.85" font-family="ui-monospace,Menlo,Consolas,monospace">array&lt;u32&gt; · compacted</text>
     <!-- outputs -->
-    <text x="605" y="262" font-size="11" font-style="italic" fill="currentColor" opacity="0.78">no CPU round-trip — survivors stay in VRAM</text>
+    <text x="620" y="262" font-size="11" font-style="italic" fill="currentColor" opacity="0.78">no CPU round-trip — survivors stay in VRAM</text>
     <rect x="440" y="270" width="160" height="64" rx="9" fill="var(--violet,#6a4a9c)" fill-opacity="0.14" stroke="var(--violet,#6a4a9c)"/>
     <text x="520" y="298" font-size="12.5" font-weight="600" fill="currentColor">Render pass</text>
     <text x="520" y="316" font-size="10.5" fill="currentColor" opacity="0.85">vertex input · zero-copy</text>
-    <rect x="612" y="270" width="156" height="64" rx="9" fill="var(--coral,#e0644d)" fill-opacity="0.13" stroke="var(--coral,#e0644d)"/>
-    <text x="690" y="298" font-size="12.5" font-weight="600" fill="currentColor">Aggregation</text>
-    <text x="690" y="316" font-size="10.5" fill="currentColor" opacity="0.85">density grid · centroids</text>
+    <rect x="644" y="270" width="156" height="64" rx="9" fill="var(--coral,#e0644d)" fill-opacity="0.13" stroke="var(--coral,#e0644d)"/>
+    <text x="722" y="298" font-size="12.5" font-weight="600" fill="currentColor">Aggregation</text>
+    <text x="722" y="316" font-size="10.5" fill="currentColor" opacity="0.85">density grid · centroids</text>
   </g>
 </svg>
 
@@ -209,6 +212,7 @@ Combining the spatial and attribute predicates in one pass is the point: bit-pac
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="720" height="300" fill="var(--canvas,#fbf8f2)"/>
   <text x="24" y="30" font-size="12" letter-spacing="1.2" fill="currentColor" opacity="0.6">PER-PRIMITIVE PREDICATE (sparse)</text>
   <!-- input cells: 8 primitives -->
   <g text-anchor="middle" stroke-width="1.8">
@@ -345,6 +349,53 @@ function appendChunk(srcChunk: GPUBuffer, dstOffsetBytes: number, byteLength: nu
 
 ## Memory and performance implications
 
+<figure>
+<svg viewBox="0 0 884 472" role="img" aria-labelledby="gf-mem-t gf-mem-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="gf-mem-t">Where the time goes in one filter dispatch</title>
+  <desc id="gf-mem-d">A bar chart in microseconds for a single filter dispatch over two million primitives, split by cost centre. Reading the bounds buffer takes about 310 microseconds and is bandwidth-bound. Reading the attribute buffer takes about 78 microseconds. Evaluating the two predicates costs roughly 44 microseconds of arithmetic. The atomic slot claim and the scatter write together cost about 96 microseconds, and that cost rises with the survivor rate rather than the input size. Pass overhead is about 20 microseconds regardless.</desc>
+  <defs>
+    <marker id="gf-mem-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="884" height="472" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ONE DISPATCH · 2 M PRIMITIVES · µs</text>
+  <rect x="154.0" y="58" width="551.1" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Read bounds</text>
+  <text x="715" y="83" font-size="11" fill="currentColor" opacity="0.9">310 µs</text>
+  <rect x="154.0" y="126" width="138.7" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Read attributes</text>
+  <text x="303" y="151" font-size="11" fill="currentColor" opacity="0.9">78 µs</text>
+  <rect x="154.0" y="194" width="78.2" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Predicates</text>
+  <text x="242" y="219" font-size="11" fill="currentColor" opacity="0.9">44 µs</text>
+  <rect x="154.0" y="262" width="170.7" height="42" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="24" y="280" font-size="11.5" font-weight="700" fill="currentColor">Atomic + scatter</text>
+  <text x="335" y="287" font-size="11" fill="currentColor" opacity="0.9">96 µs</text>
+  <rect x="154.0" y="330" width="35.6" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="348" font-size="11.5" font-weight="700" fill="currentColor">Pass overhead</text>
+  <text x="200" y="355" font-size="11" fill="currentColor" opacity="0.9">20 µs</text>
+  <line x1="154" y1="392" x2="794" y2="392" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="154" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="261" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">60</text>
+  <text x="367" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">120</text>
+  <text x="474" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">180</text>
+  <text x="581" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">240</text>
+  <text x="687" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">300</text>
+  <text x="794" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">360 µs</text>
+  <rect x="154" y="431" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="171" y="440" font-size="10" fill="currentColor" opacity="0.85">memory reads</text>
+  <rect x="270" y="431" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="287" y="440" font-size="10" fill="currentColor" opacity="0.85">arithmetic</text>
+  <rect x="365" y="431" width="11" height="11" rx="2" fill="var(--violet-soft)" stroke="var(--violet)"/>
+  <text x="382" y="440" font-size="10" fill="currentColor" opacity="0.85">atomics + writes</text>
+  <rect x="491" y="431" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="508" y="440" font-size="10" fill="currentColor" opacity="0.85">fixed overhead</text>
+  <text x="24" y="466" font-size="10.5" fill="currentColor" opacity="0.78">A model of the proportions on a mid-range discrete GPU, not a benchmark of a specific device.</text>
+</svg>
+<figcaption>Arithmetic is the smallest bar. That is the shape of nearly every spatial filter: the predicate is a handful of comparisons and the cost is getting the bytes to it, which is why layout decisions move this chart far more than shader micro-optimisation does.</figcaption>
+</figure>
+
 A `vec4<f32>` bounds buffer costs 16 bytes per feature: 16 MiB per million features, 64 MiB at 4 M. The attribute buffer adds 4 bytes each, and the worst-case index buffer matches the bounds count in `u32` slots — budget roughly 24 bytes per feature for the full filter set, before any downstream aggregation buffers. At 4 M features that is ~96 MiB resident, which is why `maxStorageBufferBindingSize` and `maxBufferSize` must be requested above their defaults and why oversize datasets get chunked into multiple dispatches.
 
 `@workgroup_size(256)` is the portable default: it hits the `maxComputeInvocationsPerWorkgroup` floor that every conformant device guarantees, and it maps cleanly onto AMD wavefronts (64) and NVIDIA warps (32) without remainder. It is rarely optimal, though — atomic contention on the single counter rises with occupancy, and the right size depends on the survivor ratio and device class. The full occupancy and divergence analysis, including how to profile with `timestamp-query`, lives in [optimizing workgroup sizes for vector geometry filtering](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/geometry-filtering-with-wgsl-compute-shaders/optimizing-workgroup-sizes-for-vector-geometry-filtering/).
@@ -362,9 +413,15 @@ A useful mental model for the atomic counter is the prefix it produces. With $N$
 - **Device lost mid-dispatch.** A driver reset or a TDR timeout from an oversized dispatch invalidates every buffer and pipeline. Detection: `device.lost` resolves with a reason. Fix: recreate the device and re-upload, gated through the [fallback routing strategies](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/browser-support-fallback-routing-strategies/), and cap per-dispatch work so a single pass stays well inside the watchdog window.
 - **Silently wrong predicate from misalignment.** A host-side struct that interleaves an `f32` with the `vec4<f32>` bounds shifts every element off its 16-byte stride, so the shader reads garbage extents and the filter returns nonsense without erroring. Detection: visually wrong survivor set with no validation message. Fix: keep bounds in their own tightly packed buffer and verify strides against [memory alignment for spatial data buffers](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/memory-alignment-for-spatial-data-buffers/).
 
+One last note on where this pass belongs in a frame. A geometry filter is almost always the first compute pass of the frame, because everything downstream — aggregation, level-of-detail selection, the draw call itself — gets cheaper when it runs on survivors rather than on the whole tile. The exception is a filter whose predicate depends on a value another pass computes, such as a screen-space density that has to be binned first; in that case the filter moves after the binning pass and the binning pass runs on everything. That is the one case where doing more work earlier is correct, and it is worth recognising rather than reordering by reflex.
+
 ## Continue in this section
 
 - [Optimizing Workgroup Sizes for Vector Geometry Filtering](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/geometry-filtering-with-wgsl-compute-shaders/optimizing-workgroup-sizes-for-vector-geometry-filtering/) — profiling occupancy, atomic contention, and divergence to pick the dispatch dimensions for your device class and survival ratio.
+- [Polygon Triangulation Handoff Between CPU and GPU](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/geometry-filtering-with-wgsl-compute-shaders/polygon-triangulation-handoff-between-cpu-and-gpu/) — where the sequential half of polygon work belongs, and the cache that makes it run once.
+- [Simplifying Line Geometry with a Compute Pass](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/geometry-filtering-with-wgsl-compute-shaders/simplifying-line-geometry-with-a-compute-pass/) — a per-vertex perpendicular test in place of a recursive algorithm, and what it costs in fidelity.
+
+Finally, keep the predicate itself in one place. A filter whose bounding-box test lives in the WGSL kernel and whose equivalent CPU-side test lives in the tile loader will drift, and the symptom — a tile that loads geometry the shader then discards, every frame, forever — looks like a performance problem rather than the correctness problem it is. Deriving both from one description of the predicate, or at minimum testing them against each other on a fixture, keeps the two ends of the pipeline agreeing about what "visible" means.
 
 ## Related
 

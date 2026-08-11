@@ -15,6 +15,7 @@ A coordinate-transform uniform buffer is the smallest, most frequently re-upload
 <svg viewBox="0 0 1040 280" role="img" aria-labelledby="tu-title tu-desc" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;font-family:var(--font-sans,system-ui,sans-serif)">
   <title id="tu-title">Byte layout of the 224-byte TransformUniforms WGSL struct</title>
   <desc id="tu-desc">A horizontal ruler from byte 0 to byte 224, drawn to scale and divided into five field cells. projection (mat4x4 f32) occupies bytes 0 to 63; view occupies bytes 64 to 127; model occupies bytes 128 to 191; viewport_offset (vec4 f32) occupies bytes 192 to 207; and lod_thresholds (vec4 f32) occupies bytes 208 to 223. Every field starts on a 16-byte alignment boundary, marked by faint vertical gridlines at every multiple of 16. The total element stride is 224 bytes, a multiple of 16, and each camera record is padded to 256 bytes when used with dynamic offsets.</desc>
+  <rect data-canvas="true" x="0" y="0" width="1040" height="280" fill="var(--canvas,#fbf8f2)"/>
   <!-- 16-byte alignment grid (every multiple of 16, to scale: x = 40 + byte * 4.2857) -->
   <g stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity="0.30">
     <line x1="108.6" y1="50" x2="108.6" y2="150"></line>
@@ -185,6 +186,42 @@ If matrices change every frame at interactive rates (inertial pan, sub-pixel cam
 
 ## Parameter and configuration reference
 
+<figure>
+<svg viewBox="0 0 866 168" role="img" aria-labelledby="ubo-layout-t ubo-layout-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ubo-layout-t">A 224-byte camera block padded to a 256-byte dynamic offset</title>
+  <desc id="ubo-layout-d">A byte strip runs from zero to 256 bytes in sixteen-byte units. The first three slots of sixty-four bytes each hold the view, projection and model matrices, filling the first 192 bytes with no padding at all because a mat4x4 of f32 is exactly sixty-four bytes and aligns to sixteen. A vec4 holding the tile origin occupies bytes 192 to 208 — declared as a vec4 rather than a vec3 so the following value packs predictably. A vec4 holding the viewport size and two scalars occupies 208 to 224. That is the natural 224-byte stride. The final 32 bytes are pure padding, added only so each camera record starts on the 256-byte boundary that dynamic uniform offsets require.</desc>
+  <defs>
+    <marker id="ubo-layout-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="866" height="168" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">BYTE OFFSET</text>
+  <text x="133" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="309" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="485" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">8</text>
+  <text x="661" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">12</text>
+  <text x="837" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">16</text>
+  <rect x="133" y="62" width="176" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="221" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">view mat4x4</text>
+  <rect x="309" y="62" width="176" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="397" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">proj mat4x4</text>
+  <rect x="485" y="62" width="176" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="573" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">model mat4x4</text>
+  <rect x="661" y="62" width="44" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="683" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">origin</text>
+  <rect x="705" y="62" width="44" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="727" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">vp</text>
+  <rect x="749" y="62" width="88" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="793" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">offset pad</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">Camera record</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">224 B natural</text>
+  <text x="133" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">three matrices fill 192 bytes with zero padding — the vec4 pair takes it to 224</text>
+  <text x="24" y="156" font-size="10.5" fill="currentColor" opacity="0.75">Assert the 224-byte stride in CI on both sides — the WGSL struct and the host-side packer.</text>
+</svg>
+<figcaption>The last two units are the only wasted bytes, and they are not an alignment mistake: <code>minUniformBufferOffsetAlignment</code> is 256, so a ring of camera records has to start every entry on that boundary. Pad deliberately and the arithmetic stays obvious.</figcaption>
+</figure>
+
 Every tunable constant in the code above, with guidance for spatial workloads. WGSL alignment rules are fixed by the specification; the others are workload choices.
 
 | Value | Where | Default / rule | Spatial-workload guidance |
@@ -200,6 +237,40 @@ Every tunable constant in the code above, with guidance for spatial workloads. W
 
 ## Failure modes specific to uniform coordinate buffers
 
+<figure>
+<svg viewBox="0 0 539 234" role="img" aria-labelledby="ubo-fail-t ubo-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ubo-fail-t">What each uniform-buffer mistake looks like on screen</title>
+  <desc id="ubo-fail-d">A table linking three uniform-buffer mistakes to their on-screen symptom and their fix. A struct member placed at a non-sixteen-byte offset raises a validation error at bind time and is fixed by padding the preceding field. A dynamic offset that is not a multiple of 256 raises a validation error at setBindGroup and is fixed by padding each record to the offset alignment. A host packer whose field order drifts from the WGSL struct raises no error at all: the map renders with a wrong transform, and the fix is to derive both sides from one table of offsets.</desc>
+  <defs>
+    <marker id="ubo-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="539" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">MISTAKE · SYMPTOM · FIX</text>
+  <text x="292" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Symptom</text>
+  <text x="440" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Fix</text>
+  <line x1="24" y1="70" x2="515" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">member off a 16 B boundary</text>
+  <rect x="223" y="81" width="137" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="292" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">validation error at bind</text>
+  <rect x="372" y="81" width="137" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="440" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad the previous field</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">dynamic offset not 256 B</text>
+  <rect x="223" y="123" width="137" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="292" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">error at setBindGroup</text>
+  <rect x="372" y="123" width="137" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="440" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad the record to 256</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">packer drifts from WGSL</text>
+  <rect x="223" y="165" width="137" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="292" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">silently wrong transform</text>
+  <rect x="372" y="165" width="137" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="440" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">one shared offset table</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">A validation error names the binding; a drifted packer names nothing.</text>
+</svg>
+<figcaption>The third row is the dangerous one. The first two fail loudly at bind time and cost minutes; the third produces a map that renders, looks plausible, and is wrong — which is why the offsets belong in one place that both sides read.</figcaption>
+</figure>
+
 **Offset drift between CPU packer and WGSL struct.** Adding a field to the WGSL struct (say a `vec2<f32>` before `lod_thresholds`) shifts every later offset, but the TypeScript `OFF` table is edited separately — or not at all. The buffer uploads cleanly and the rasterizer reads `lod_thresholds` out of the padding gap. Detect it with a CI assertion that the WGSL-declared total and the TS `STRIDE` agree, and that each `OFF.*` equals the running offset computed from the field types. Fix by deriving both from one shared schema.
 
 **Row-major / column-major transpose.** A projection matrix from a row-major library written straight into the buffer produces geometry that is mirrored or sheared but still on-screen, so it reads as a "coordinate system bug" rather than a layout bug. Detect by rendering a known unit square at the origin; if it skews, transpose before `writeBuffer`.
@@ -207,6 +278,8 @@ Every tunable constant in the code above, with guidance for spatial workloads. W
 **Dynamic offset alignment rejection.** Ring-buffering cameras at the natural 224-byte stride throws a `GPUValidationError` the moment a non-256-aligned offset is passed to `setBindGroup`. Detect from the validation message ("dynamic offset … is not a multiple of"). Fix by padding each record to 256 bytes.
 
 **`f32` precision snapping at large coordinates.** Without a relative-to-center shift, world coordinates in the millions lose mantissa bits and vertices visibly snap to a grid as you zoom. Detect by watching for quantized motion at high zoom over far-from-origin tiles. Fix with the RTC origin in `viewport_offset` and, for extreme extents, a high/low `vec4<f32>` decomposition of position. Wrap the upload in `device.pushErrorScope('validation')` / `popErrorScope()` during development to surface any layout rejection deterministically.
+
+It is worth writing the stride assertion as a test rather than a comment. A single unit test that builds the host-side record, checks its byte length against the constant, and checks a handful of field offsets will catch the entire class of drift bugs described above in the second it takes to run — and it fails at build time rather than as a subtly misplaced map three weeks later.
 
 ## Backend / Python interop note
 

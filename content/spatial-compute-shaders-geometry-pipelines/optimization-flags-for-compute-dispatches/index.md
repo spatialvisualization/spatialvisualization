@@ -22,6 +22,7 @@ This is one stage of [Spatial Compute Shaders & Geometry Pipelines](https://www.
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="860" height="540" fill="var(--canvas,#fbf8f2)"/>
   <text x="40" y="28" font-size="14" font-weight="700" fill="currentColor">One compute dispatch · four tunable layers</text>
   <text x="40" y="46" font-size="11" fill="currentColor" opacity="0.75">each flag set against the workload shape of the spatial data flowing through</text>
   <!-- LAYER 1 — workgroup topology (teal) -->
@@ -158,6 +159,48 @@ The indirect argument buffer has an exact shape: three contiguous `u32` values (
 
 ## Implementation walkthrough
 
+<figure>
+<svg viewBox="0 0 782 268" role="img" aria-labelledby="of-indirect-t of-indirect-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="of-indirect-t">Direct dispatch versus indirect dispatch when the count is unknown</title>
+  <desc id="of-indirect-d">Two lanes compare how a dispatch is sized when the workload count is produced on the GPU. In the direct arrangement the GPU cull pass writes a survivor count, the CPU must read that count back before it can compute a workgroup count, and only then can it encode the second dispatch — a full round trip inside the frame. In the indirect arrangement the cull pass writes the workgroup count straight into an indirect buffer, and dispatchWorkgroupsIndirect reads it on the GPU, so the CPU encodes both passes without ever learning the number.</desc>
+  <defs>
+    <marker id="of-indirect-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="782" height="268" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">SIZING A DISPATCH FROM A GPU-SIDE COUNT</text>
+  <rect x="24" y="38" width="734" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="84" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Direct</text>
+  <rect x="24" y="137" width="734" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="184" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Indirect</text>
+  <rect x="93" y="46" width="199" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="192" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Cull writes a count</text>
+  <text x="192" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">atomic counter in VRAM</text>
+  <rect x="326" y="46" width="199" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="426" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Copy back to the CPU</text>
+  <text x="426" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">mapAsync — a full stall</text>
+  <rect x="559" y="46" width="199" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="658" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Encode the second pass</text>
+  <text x="658" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">count known, frame lost</text>
+  <rect x="93" y="145" width="199" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="192" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Cull writes workgroups</text>
+  <text x="192" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">ceil(count / 256) in a buffer</text>
+  <rect x="326" y="145" width="199" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="426" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">dispatchWorkgroupsIndirect</text>
+  <text x="426" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">the GPU reads its own count</text>
+  <rect x="559" y="145" width="199" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="658" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Both passes, one submit</text>
+  <text x="658" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">the CPU never sees it</text>
+  <line x1="296" y1="80" x2="320" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#of-indirect-a)"/>
+  <line x1="529" y1="80" x2="553" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#of-indirect-a)"/>
+  <line x1="296" y1="180" x2="320" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#of-indirect-a)"/>
+  <line x1="529" y1="180" x2="553" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#of-indirect-a)"/>
+  <text x="24" y="260" font-size="10.5" fill="currentColor" opacity="0.8">The indirect buffer needs INDIRECT usage, and its three u32 values are workgroup counts, not element counts.</text>
+</svg>
+<figcaption>Indirect dispatch exists precisely for the case where the count is a GPU-side result. Writing the workgroup count rather than the element count in the cull pass — the divide happens on the GPU — is what removes the round trip entirely.</figcaption>
+</figure>
+
 ### Step 1 — Align workgroup size to the hardware warp
 
 The foundation of an optimized compute pass begins at `device.createComputePipeline()`, and the single most consequential flag is the `@workgroup_size` declared on the WGSL entry point. GPUs schedule threads in fixed blocks — 32 on NVIDIA, 64 on AMD and most Intel parts. If the workgroup size is not a multiple of that block, the driver pads the final block with idle lanes, so a `@workgroup_size(48)` runs at the cost of 64 lanes while doing 48 lanes of work. For a one-dimensional sweep over a feature array, 64 or 256 are the portable sweet spots.
@@ -290,6 +333,45 @@ async function uploadNextChunk(chunk: Float32Array) {
 Rotating indices modulo the ring length guarantees the CPU is never writing a buffer the GPU is still reading, and the `onSubmittedWorkDone()` callback lets indirect-dispatch buffers or spatial-index references be swapped only after the GPU is done — all without stalling the loop, preserving the 16.6 ms frame budget for interactive panning and zooming.
 
 ## Memory and performance implications
+
+<figure>
+<svg viewBox="0 0 556 276" role="img" aria-labelledby="of-flags-t of-flags-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="of-flags-t">The dispatch decisions that actually move the needle</title>
+  <desc id="of-flags-d">A table of four dispatch-level choices with their typical effect and when they matter. Choosing indirect over direct dispatch removes a CPU round trip and matters whenever the count comes from the GPU. Merging two kernels into one pass removes pass overhead and a buffer round trip and matters when the passes are small. Raising the workgroup size from 64 to 256 improves latency hiding and matters when the kernel is memory-bound. Adding a bounding-box pre-filter removes divergent work and matters when the per-element cost varies.</desc>
+  <defs>
+    <marker id="of-flags-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="556" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">DISPATCH-LEVEL LEVERS</text>
+  <text x="276" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Effect</text>
+  <text x="438" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">When it matters</text>
+  <line x1="24" y1="70" x2="520" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Indirect over direct</text>
+  <rect x="200" y="81" width="151" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="276" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">removes a round trip</text>
+  <rect x="363" y="81" width="151" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="438" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">count comes from the GPU</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Merge two small kernels</text>
+  <rect x="200" y="123" width="151" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="276" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">removes pass overhead</text>
+  <rect x="363" y="123" width="151" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="438" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">passes under ~50 µs</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Raise 64 → 256</text>
+  <rect x="200" y="165" width="151" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="276" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">hides memory latency</text>
+  <rect x="363" y="165" width="151" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="438" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">kernel is memory-bound</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Bounding-box pre-filter</text>
+  <rect x="200" y="207" width="151" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="276" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">removes divergence</text>
+  <rect x="363" y="207" width="151" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="438" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">per-element cost varies</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">Every one of them is measurable with a timestamp query around the pass — measure, do not assume.</text>
+</svg>
+<figcaption>These are ordered by how often they help. The first two are structural and usually worth doing once; the last two depend on the kernel and are worth measuring before and after rather than adopting on faith.</figcaption>
+</figure>
 
 The flags interact through two scarce resources: on-chip shared memory and global memory bandwidth. `var<workgroup>` storage is capped by `maxComputeWorkgroupStorageSize` (16 KiB on the portable baseline), so a 256-thread workgroup that keeps a `vec4<f32>` scratchpad per thread already spends 4 KiB — size the reduction buffer against that ceiling, not against convenience. Push past it and pipeline creation fails validation.
 

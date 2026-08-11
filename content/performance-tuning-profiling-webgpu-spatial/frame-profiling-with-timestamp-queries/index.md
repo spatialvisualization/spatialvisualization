@@ -23,6 +23,7 @@ This section is one stage of [Performance Tuning & Profiling for WebGPU Spatial 
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="940" height="350" fill="var(--canvas,#fbf8f2)"/>
   <!-- query set -->
   <rect x="20" y="30" width="900" height="70" rx="10" fill="var(--teal,#156a73)" fill-opacity="0.10" stroke="var(--teal,#156a73)" stroke-width="2"/>
   <text x="34" y="52" font-size="12.5" font-weight="600" fill="currentColor">GPUQuerySet · type "timestamp" · count 6</text>
@@ -102,6 +103,50 @@ The fields and constraints below govern every timestamp buffer and query set. Th
 For authoritative wording on query sets, `resolveQuerySet`, and the isolation requirement, consult the [W3C WebGPU specification](https://www.w3.org/TR/webgpu/) and the [MDN GPUQuerySet reference](https://developer.mozilla.org/en-US/docs/Web/API/GPUQuerySet).
 
 ## Implementation walkthrough
+
+<figure>
+<svg viewBox="0 0 855 168" role="img" aria-labelledby="fp-anatomy-t fp-anatomy-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="fp-anatomy-t">How a query set’s slots map onto a frame’s passes</title>
+  <desc id="fp-anatomy-d">A single strip of eight slots in a timestamp query set, allocated for one frame with four passes. Slots zero and one bracket the upload pass, two and three the cull compute pass, four and five the aggregate compute pass, and six and seven the render pass. Because every pass needs a begin and an end slot, the query set count is exactly twice the number of passes, and each pass duration is the difference between its pair.</desc>
+  <defs>
+    <marker id="fp-anatomy-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="855" height="168" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">SLOT</text>
+  <text x="157" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="241" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">1</text>
+  <text x="325" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">2</text>
+  <text x="409" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">3</text>
+  <text x="493" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="577" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">5</text>
+  <text x="661" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">6</text>
+  <text x="745" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">7</text>
+  <text x="829" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">8</text>
+  <rect x="157" y="62" width="84" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="199" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">0 up↑</text>
+  <rect x="241" y="62" width="84" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="283" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">1 up↓</text>
+  <rect x="325" y="62" width="84" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="367" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">2 cull↑</text>
+  <rect x="409" y="62" width="84" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="451" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">3 cull↓</text>
+  <rect x="493" y="62" width="84" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="535" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">4 agg↑</text>
+  <rect x="577" y="62" width="84" height="52" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="619" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">5 agg↓</text>
+  <rect x="661" y="62" width="84" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="703" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">6 draw↑</text>
+  <rect x="745" y="62" width="84" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="787" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">7 draw↓</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">Query set</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">count = 2 × passes</text>
+  <text x="157" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">each pass duration is the difference between its own pair of slots</text>
+  <text x="24" y="156" font-size="10.5" fill="currentColor" opacity="0.75">Timestamps are nanoseconds as u64 pairs — read them as BigUint64Array, not as Float64.</text>
+</svg>
+<figcaption>Allocating the whole frame’s slots in one query set matters more than it looks: the resolve is a single call, the copy to the readback buffer is a single copy, and the whole frame’s attribution arrives as one contiguous block of u64 values.</figcaption>
+</figure>
 
 The flow is five moves: create the query set, attach `timestampWrites` to each pass, resolve the raw counters into a buffer, copy that buffer to a mappable staging buffer, then map and difference. Everything after `submit` runs asynchronously, off the frame's critical path.
 
@@ -251,6 +296,48 @@ Because the readback trails the frame it measured by one or two frames, the over
 
 ## Memory and performance implications
 
+<figure>
+<svg viewBox="0 0 700 268" role="img" aria-labelledby="fp-ring-t fp-ring-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="fp-ring-t">Reading timestamps without stalling the frame that wrote them</title>
+  <desc id="fp-ring-d">Two lanes compare an immediate read with a ringed read. In the immediate arrangement the frame resolves its query set, copies it to a readback buffer and awaits mapAsync in the same frame, which blocks the CPU until the GPU has finished and inflates every measurement it collects. In the ringed arrangement the frame resolves and copies into slot N modulo three, and reads slot N minus two, which has long since retired — so the numbers are two frames stale, entirely accurate, and cost nothing.</desc>
+  <defs>
+    <marker id="fp-ring-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="700" height="268" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">TIMESTAMP READBACK · IMMEDIATE vs RINGED</text>
+  <rect x="24" y="38" width="652" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="84" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Immediate</text>
+  <rect x="24" y="137" width="652" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="184" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Ringed</text>
+  <rect x="110" y="46" width="166" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="193" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Resolve + copy</text>
+  <text x="193" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">same frame</text>
+  <rect x="310" y="46" width="166" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="393" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">await mapAsync</text>
+  <text x="393" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">CPU blocks on the GPU</text>
+  <rect x="510" y="46" width="166" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="593" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Numbers, inflated</text>
+  <text x="593" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">the probe changed the result</text>
+  <rect x="110" y="145" width="166" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="193" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Resolve into slot N%3</text>
+  <text x="193" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">no wait</text>
+  <rect x="310" y="145" width="166" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="393" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Read slot (N−2)%3</text>
+  <text x="393" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">already retired</text>
+  <rect x="510" y="145" width="166" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="593" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Numbers, honest</text>
+  <text x="593" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">two frames stale</text>
+  <line x1="280" y1="80" x2="304" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#fp-ring-a)"/>
+  <line x1="480" y1="80" x2="504" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#fp-ring-a)"/>
+  <line x1="280" y1="180" x2="304" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#fp-ring-a)"/>
+  <line x1="480" y1="180" x2="504" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#fp-ring-a)"/>
+  <text x="24" y="260" font-size="10.5" fill="currentColor" opacity="0.8">Three slots is enough: one being written, one in flight, one being read.</text>
+</svg>
+<figcaption>A profiler that stalls the pipeline measures the stall. The ring costs three small buffers and removes the observer effect entirely, which is the difference between numbers you can act on and numbers that merely look precise.</figcaption>
+</figure>
+
 The instrument's footprint is tiny and fixed: a six-query set plus two 48-byte buffers, independent of the ten-million-point payload flowing through the passes. That invariance is the design rule — profiling cost must never scale with data, or the measurement drifts as the dataset grows. The real cost is the readback latency, not bytes: `mapAsync` completes only after the GPU drains past the `copyBufferToBuffer`, so the timings you read describe a frame one to three submissions in the past. Sampling every frame is unnecessary and, if you `await` on the render-blocking path, actively harmful; sample every few frames and keep the map off the critical path.
 
 Timestamp writes themselves add a small, real overhead — the GPU flushes to record the counter at each boundary, which lightly serializes adjacent passes. On most spatial workloads this is under a few percent and constant, so relative comparisons between passes stay valid, but absolute numbers run slightly pessimistic. Profile in a build you can toggle off, and never ship the readback loop enabled by default. The one place the overhead distorts conclusions is a chain of very short passes: stamping around a 20 µs pass can cost as much as the pass, so coarsen the granularity — one pair around a group of tiny dispatches — rather than instrumenting each. Tuning the passes the timings expose, especially the compute side, is the work of [workgroup occupancy optimization for spatial kernels](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/workgroup-occupancy-optimization-for-spatial-kernels/), and the render side often traces back to VRAM pressure covered in [VRAM budget management across tile zoom levels](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/vram-budget-management-across-tile-zoom-levels/).
@@ -262,6 +349,16 @@ Timestamp writes themselves add a small, real overhead — the GPU flushes to re
 - **Disjoint / non-monotonic timestamps.** The spec permits a counter to be invalid across a GPU clock or power-state change, so `end - begin` can be negative or absurdly large. Detection: a duration that is negative or spikes into seconds for one sample. Fix: discard any delta that is negative or exceeds a sane ceiling (say 100 ms) and keep the last valid sample; never divide by or accumulate a disjoint value.
 - **Validation error on resolve or map.** Resolving into a buffer without `QUERY_RESOLVE`, or `mapAsync` on a buffer lacking `MAP_READ` (or one still mapped from last frame), raises `GPUValidationError`. Detection: a synchronous validation error at `resolveQuerySet` or `mapAsync`. Fix: give the resolve buffer `QUERY_RESOLVE | COPY_SRC`, the staging buffer `COPY_DST | MAP_READ`, and gate the copy on `mapState === "unmapped"` as in Step 3.
 - **Reading after unmap.** Touching the `BigUint64Array` after `unmap()` throws because the backing memory is detached. Detection: `TypeError` on array access right after unmapping. Fix: copy the mapped range with `.slice(0)` before `unmap`, then read from the copy (Step 4).
+
+## Turning a profile into a decision
+
+A per-pass attribution is only useful if it changes what gets worked on next, and the way to make that automatic is to compare each pass against a budget rather than against its own history. Assign every pass a share of the frame up front — uploads two milliseconds, compute five, render eight, one and a half spare — and have the profiler report the ratio of measured to budgeted rather than the raw number.
+
+The advantage is that the ratio is comparable across passes. A render pass at 5.6 milliseconds and a compute pass at 1.1 tell you nothing on their own; the same two passes at 70 percent and 22 percent of their budgets tell you immediately that neither is in trouble, and a third at 140 percent tells you where to go. It also survives hardware changes: the same ratios on a slower machine still rank the passes correctly, while the raw numbers all move together and rank nothing.
+
+Budgets also give the profile a use in continuous integration. A scripted camera path run headlessly, with per-pass budgets asserted, turns a performance regression into a failing check rather than something a user reports two releases later. The assertion should be on the 95th percentile rather than the median, because the frames that break a budget are exactly the ones a median hides.
+
+The one caveat is that budgets have to be revisited when the feature set changes. Adding a layer without raising the render budget produces a check that fails for a legitimate reason and gets disabled, which is worse than having no check at all.
 
 ## Continue in this section
 

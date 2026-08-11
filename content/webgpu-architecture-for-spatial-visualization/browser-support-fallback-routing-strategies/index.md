@@ -105,6 +105,7 @@ Keep this table as the single source of truth for thresholds; the probe constant
       <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="1180" height="520" fill="var(--canvas,#fbf8f2)"/>
   <!-- connectors -->
   <g fill="none" stroke="currentColor" stroke-width="2" opacity="0.7">
     <line x1="170" y1="70" x2="170" y2="94" marker-end="url(#route-arrow)"></line>
@@ -235,6 +236,7 @@ function repackForWebGL2(src: Float32Array, gpuStrideBytes: number): Float32Arra
       <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="1010" height="290" fill="var(--canvas,#fbf8f2)"/>
   <text x="30" y="22" font-size="12" font-weight="600" fill="currentColor">Re-striding a vertex buffer from the WebGPU layout to the WebGL2 layout</text>
   <!-- GPU row label -->
   <text x="30" y="56" font-size="11" fill="currentColor" opacity="0.85">WebGPU buffer &#8212; 16-byte aligned, 8-float stride</text>
@@ -306,6 +308,49 @@ Each tier has a distinct cost profile, and the router's job is partly to keep a 
 - **Frame budget.** The Canvas 2D tier cannot hold 60 fps for dense geometry; treat it as a correctness floor (the map draws and stays interactive at reduced detail), not a performance target.
 
 ## Telemetry & Frame Budgeting
+
+<figure>
+<svg viewBox="0 0 519 430" role="img" aria-labelledby="route-watchdog-t route-watchdog-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="route-watchdog-t">What the frame watchdog reaches for, in order</title>
+  <desc id="route-watchdog-d">Four escalating responses to a tier that keeps missing the frame budget. The first response lowers the tile level of detail, which is cheap and reversible. The second disables compute-driven spatial indexing and falls back to a CPU index, which costs throughput but keeps the API. The third substitutes static pre-baked meshes for dynamic geometry. Only the fourth changes rendering tier outright, because a tier change rebuilds every pipeline and buffer and is visible to the user as a stall.</desc>
+  <defs>
+    <marker id="route-watchdog-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="519" height="430" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">WATCHDOG ESCALATION · CHEAPEST FIRST</text>
+  <circle cx="36" cy="78" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="225" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="170" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Lower the tile level of detail</text>
+  <text x="170" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">reversible within a frame</text>
+  <text x="309" y="82" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">first response, always</text>
+  <circle cx="36" cy="174" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="139" width="225" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="170" y="165" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Disable compute-side indexing</text>
+  <text x="170" y="187" text-anchor="middle" font-size="10.5" fill="var(--ink)">CPU index takes over</text>
+  <text x="309" y="178" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">keeps the same API</text>
+  <line x1="170" y1="115" x2="170" y2="133" stroke="currentColor" stroke-width="2" marker-end="url(#route-watchdog-a)"/>
+  <circle cx="36" cy="268" r="12" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.6"/>
+  <text x="36" y="272" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="234" width="225" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="170" y="260" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Swap in pre-baked meshes</text>
+  <text x="170" y="282" text-anchor="middle" font-size="10.5" fill="var(--ink)">static geometry, no rebuild</text>
+  <text x="309" y="272" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">loses interactivity, not the map</text>
+  <line x1="170" y1="210" x2="170" y2="228" stroke="currentColor" stroke-width="2" marker-end="url(#route-watchdog-a)"/>
+  <circle cx="36" cy="364" r="12" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.6"/>
+  <text x="36" y="368" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">4</text>
+  <rect x="58" y="329" width="225" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="170" y="355" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Change rendering tier</text>
+  <text x="170" y="377" text-anchor="middle" font-size="10.5" fill="var(--ink)">rebuild pipelines and buffers</text>
+  <text x="309" y="368" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">last resort — the user sees it</text>
+  <line x1="170" y1="305" x2="170" y2="323" stroke="currentColor" stroke-width="2" marker-end="url(#route-watchdog-a)"/>
+  <text x="24" y="418" font-size="10.5" fill="currentColor" opacity="0.78">Thirty consecutive overruns, not one — a single long frame is a garbage collection, not a trend.</text>
+</svg>
+<figcaption>The watchdog should exhaust every cheaper option before touching the tier. Downgrading complexity is invisible; downgrading the API rebuilds every pipeline and buffer, and the user sees the stall.</figcaption>
+</figure>
 
 Deterministic routing requires continuous telemetry. Track adapter-negotiation success rates, fallback-activation triggers (which threshold failed, on which device class), and frame-time distributions per tier. Implement a watchdog over `requestAnimationFrame` deltas: if a tier consistently exceeds the 16.6 ms budget, the renderer downgrades complexity rather than the API — reduce tile resolution, disable compute-driven spatial indexing, or switch to static pre-baked meshes before considering a full tier change.
 

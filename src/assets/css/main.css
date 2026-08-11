@@ -31,6 +31,47 @@
 
   --link:         var(--teal);
   --link-hover:   var(--coral);
+  --link-underline: rgba(21, 106, 115, 0.35);
+  --focus-ring:   rgba(21, 106, 115, 0.45);
+  --select-bg:    rgba(224, 100, 77, 0.25);
+  --select-ink:   var(--teal-deep);
+
+  /* Surfaces that used to be hard-coded rgba(): tokenised so one block of
+     overrides flips the entire surface for dark mode. */
+  --glow-a:       rgba(106, 177, 180, 0.22);
+  --glow-b:       rgba(243, 214, 131, 0.28);
+  --header-bg:    rgba(251, 248, 242, 0.85);
+  --row-alt:      rgba(241, 235, 221, 0.35);
+  --bar-grad-b:   rgba(241, 235, 221, 0.6);
+  --icon-chip:    rgba(255, 255, 255, 0.85);
+  --intro-a:      rgba(106, 177, 180, 0.18);
+  --intro-b:      rgba(243, 214, 131, 0.18);
+  --nav-active-a: rgba(21, 106, 115, 0.12);
+  --nav-active-b: rgba(224, 100, 77, 0.12);
+  --logo-glow:    rgba(21, 106, 115, 0.2);
+  --strike:       rgba(122, 138, 146, 0.6);
+
+  /* Code block ink + Prism token colours. */
+  --code-ink:      #2c3e44;
+  --code-comment:  #647079;
+  --code-punct:    #5b6a72;
+  --code-number:   #b34a2c;
+  --code-string:   #2f7a52;
+  --code-operator: #156a73;
+  --code-keyword:  #6a4a9c;
+  --code-function: #156a73;
+  --code-variable: #7d6410;
+  --code-wgsl-attr: #a8481f;
+
+  /* Diagram ink. Inline SVGs paint their marks with these exact hexes in
+     light mode; the dark overrides below lighten each one so a mark never
+     ends up dark-on-dark. */
+  --dia-teal:   #156a73;
+  --dia-coral:  #e0644d;
+  --dia-gold:   #d99b27;
+  --dia-violet: #6a4a9c;
+  --dia-moss:   #4b8b6a;
+  --dia-tint:   0.08;
 
   --shadow-sm:    0 1px 2px rgba(35, 49, 57, 0.06), 0 1px 3px rgba(35, 49, 57, 0.04);
   --shadow-md:    0 4px 14px rgba(35, 49, 57, 0.08), 0 2px 6px rgba(35, 49, 57, 0.05);
@@ -41,8 +82,15 @@
   --radius-lg: 20px;
 
   --header-h:   72px;
+  /* Header and footer keep the wide 1320px shell. Everything inside <main> —
+     prose, diagrams, tables, code — shares one ~120-character reading column. */
   --container:  1320px;
-  --column:     74ch;
+  /* ~120 characters of running prose. Not `ch`: that unit is the advance of
+     "0", which in this stack is 0.63em, while real lowercase prose averages
+     0.48em — 120ch measures out at ~159 characters on screen. 57em is the
+     width at which a measured paragraph of this site's body text wraps at
+     120. Stated in em so it tracks the fluid type scale. */
+  --column:     57em;
 
   --font-sans:  "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-mono:  "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -57,6 +105,215 @@
   --fs-xl:   clamp(1.55rem, 1.30rem + 1.20vw, 2.10rem);
   --fs-2xl:  clamp(2.00rem, 1.55rem + 2.20vw, 3.00rem);
   --fs-3xl:  clamp(2.50rem, 1.80rem + 3.50vw, 4.25rem);
+
+  --canvas:     var(--bg);
+
+  color-scheme: light;
+}
+
+/* ===========================================================
+   Dark theme
+   -----------------------------------------------------------
+   The palette is a token swap, nothing else: every rule in this
+   stylesheet already paints through a custom property, including
+   the Prism token colours and the five diagram inks, so flipping
+   this block flips prose, chrome, code and the interiors of the
+   inline SVG diagrams together.
+
+   Declared twice on purpose. The @media copy makes the OS
+   preference work with JavaScript disabled; the [data-theme]
+   copy lets the header toggle override the OS in either
+   direction. The :not([data-theme="light"]) guard stops a
+   reader who explicitly chose light from being dragged back
+   into dark by their OS.
+   =========================================================== */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:           #0f171b;
+    --bg-elev:      #172127;
+    --bg-soft:      #1e2a31;
+    --bg-tint:      #172b2e;
+    --ink:          #e7eef1;
+    --ink-soft:     #b6c5cb;
+    --ink-mute:     #93a3aa;
+    --line:         #2d3d44;
+    --line-soft:    #243136;
+
+    --teal:         #63bcc4;
+    --teal-deep:    #93dade;
+    --teal-soft:    #1b4247;
+    --coral:        #f4907a;
+    --coral-soft:   #7a3a2c;
+    --gold:         #e8bb5e;
+    --gold-soft:    #5e4410;
+    --violet:       #b39ce0;
+    --violet-soft:  #3f2f60;
+    --moss:         #7cc79b;
+    --moss-soft:    #27503a;
+
+    --link-underline: rgba(99, 188, 196, 0.4);
+    --focus-ring:   rgba(147, 218, 222, 0.55);
+    --select-bg:    rgba(244, 144, 122, 0.3);
+    --select-ink:   #ffffff;
+
+    --glow-a:       rgba(63, 131, 138, 0.22);
+    --glow-b:       rgba(138, 106, 37, 0.2);
+    --header-bg:    rgba(15, 23, 27, 0.85);
+    --row-alt:      rgba(255, 255, 255, 0.035);
+    --bar-grad-b:   rgba(30, 42, 49, 0.6);
+    --icon-chip:    rgba(255, 255, 255, 0.12);
+    --intro-a:      rgba(63, 131, 138, 0.25);
+    --intro-b:      rgba(138, 106, 37, 0.22);
+    --nav-active-a: rgba(99, 188, 196, 0.18);
+    --nav-active-b: rgba(244, 144, 122, 0.16);
+    --logo-glow:    rgba(99, 188, 196, 0.25);
+    --strike:       rgba(147, 163, 170, 0.6);
+
+    --code-ink:      #d7e3e8;
+    --code-comment:  #8b9ca4;
+    --code-punct:    #a7b7bf;
+    --code-number:   #f0a184;
+    --code-string:   #8fd6a8;
+    --code-operator: #7fd0d8;
+    --code-keyword:  #bda5ea;
+    --code-function: #7fd0d8;
+    --code-variable: #e4c069;
+    --code-wgsl-attr: #f0a184;
+
+    --dia-teal:   #5fb6be;
+    --dia-coral:  #f4907a;
+    --dia-gold:   #e8bb5e;
+    --dia-violet: #ab92dd;
+    --dia-moss:   #74c396;
+    --dia-tint:   0.16;
+
+    --shadow-sm:  0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-md:  0 4px 14px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+    --shadow-lg:  0 20px 50px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.4);
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg:           #0f171b;
+  --bg-elev:      #172127;
+  --bg-soft:      #1e2a31;
+  --bg-tint:      #172b2e;
+  --ink:          #e7eef1;
+  --ink-soft:     #b6c5cb;
+  --ink-mute:     #93a3aa;
+  --line:         #2d3d44;
+  --line-soft:    #243136;
+
+  --teal:         #63bcc4;
+  --teal-deep:    #93dade;
+  --teal-soft:    #1b4247;
+  --coral:        #f4907a;
+  --coral-soft:   #7a3a2c;
+  --gold:         #e8bb5e;
+  --gold-soft:    #5e4410;
+  --violet:       #b39ce0;
+  --violet-soft:  #3f2f60;
+  --moss:         #7cc79b;
+  --moss-soft:    #27503a;
+
+  --link-underline: rgba(99, 188, 196, 0.4);
+  --focus-ring:   rgba(147, 218, 222, 0.55);
+  --select-bg:    rgba(244, 144, 122, 0.3);
+  --select-ink:   #ffffff;
+
+  --glow-a:       rgba(63, 131, 138, 0.22);
+  --glow-b:       rgba(138, 106, 37, 0.2);
+  --header-bg:    rgba(15, 23, 27, 0.85);
+  --row-alt:      rgba(255, 255, 255, 0.035);
+  --bar-grad-b:   rgba(30, 42, 49, 0.6);
+  --icon-chip:    rgba(255, 255, 255, 0.12);
+  --intro-a:      rgba(63, 131, 138, 0.25);
+  --intro-b:      rgba(138, 106, 37, 0.22);
+  --nav-active-a: rgba(99, 188, 196, 0.18);
+  --nav-active-b: rgba(244, 144, 122, 0.16);
+  --logo-glow:    rgba(99, 188, 196, 0.25);
+  --strike:       rgba(147, 163, 170, 0.6);
+
+  --code-ink:      #d7e3e8;
+  --code-comment:  #8b9ca4;
+  --code-punct:    #a7b7bf;
+  --code-number:   #f0a184;
+  --code-string:   #8fd6a8;
+  --code-operator: #7fd0d8;
+  --code-keyword:  #bda5ea;
+  --code-function: #7fd0d8;
+  --code-variable: #e4c069;
+  --code-wgsl-attr: #f0a184;
+
+  --dia-teal:   #5fb6be;
+  --dia-coral:  #f4907a;
+  --dia-gold:   #e8bb5e;
+  --dia-violet: #ab92dd;
+  --dia-moss:   #74c396;
+  --dia-tint:   0.16;
+
+  --shadow-sm:  0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md:  0 4px 14px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-lg:  0 20px 50px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.4);
+
+  color-scheme: dark;
+}
+
+/* Inline diagram interiors -------------------------------------
+   Every hand-authored SVG paints its marks with the five baked
+   palette hexes and its labels with currentColor. Matching on the
+   exact hex lets one rule per ink relight the whole diagram set:
+   CSS `fill` beats the presentation attribute, so no page markup
+   has to change. Labels follow the prose colour for free. */
+
+article svg [fill="#156a73"], .section-intro svg [fill="#156a73"] { fill: var(--dia-teal); }
+article svg [fill="#e0644d"], .section-intro svg [fill="#e0644d"] { fill: var(--dia-coral); }
+article svg [fill="#d99b27"], .section-intro svg [fill="#d99b27"] { fill: var(--dia-gold); }
+article svg [fill="#6a4a9c"], .section-intro svg [fill="#6a4a9c"] { fill: var(--dia-violet); }
+article svg [fill="#4b8b6a"], .section-intro svg [fill="#4b8b6a"] { fill: var(--dia-moss); }
+article svg [stroke="#156a73"] { stroke: var(--dia-teal); }
+article svg [stroke="#e0644d"] { stroke: var(--dia-coral); }
+article svg [stroke="#d99b27"] { stroke: var(--dia-gold); }
+article svg [stroke="#6a4a9c"] { stroke: var(--dia-violet); }
+article svg [stroke="#4b8b6a"] { stroke: var(--dia-moss); }
+
+/* A tint that reads at 8% on cream is invisible at 8% on slate. */
+article svg [fill-opacity="0.07"],
+article svg [fill-opacity="0.08"],
+article svg [fill-opacity="0.09"] { fill-opacity: var(--dia-tint); }
+
+/* Full-canvas backing plate: keeps a diagram legible when a reader
+   saves or full-screens it away from the page background. --canvas is
+   the page surface by default and the panel surface inside a <figure>,
+   so the plate always matches whatever the diagram is sitting on. */
+article svg [data-canvas] { fill: var(--canvas); }
+
+/* In-article figures ------------------------------------------- */
+
+article figure:not(.code-block) {
+  --canvas: var(--bg-elev);
+  margin: 1.9em 0;
+  padding: 1.1rem 1.2rem 0.95rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+article figure:not(.code-block) > svg { width: 100%; height: auto; }
+/* A caption is quieter than body copy, so inline code inside it has to be
+   quieter too — blending means matching the text it sits in, not the page. */
+article figcaption code { color: inherit; }
+
+article figcaption {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--ink-soft);
 }
 
 /* Reset --------------------------------------------------------- */
@@ -70,8 +327,8 @@ body {
   line-height: 1.65;
   color: var(--ink);
   background:
-    radial-gradient(1200px 600px at 110% -10%, rgba(106, 177, 180, 0.22), transparent 60%),
-    radial-gradient(900px 500px at -10% 10%, rgba(243, 214, 131, 0.28), transparent 60%),
+    radial-gradient(1200px 600px at 110% -10%, var(--glow-a), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, var(--glow-b), transparent 60%),
     var(--bg);
   background-attachment: fixed;
   min-height: 100vh;
@@ -87,7 +344,7 @@ button { font: inherit; cursor: pointer; }
 /* Skip link */
 .skip-link {
   position: absolute; top: -100px; left: 0;
-  background: var(--teal); color: #fff;
+  background: var(--teal); color: var(--bg-elev);
   padding: 0.75rem 1.25rem;
   border-radius: 0 0 var(--radius) 0;
   z-index: 999;
@@ -107,6 +364,15 @@ main.site-main {
   padding-block: clamp(2rem, 4vw, 4rem);
 }
 
+/* One reading measure for every block inside <main>: paragraphs, headings,
+   diagrams, tables and code all start and end on the same two vertical edges.
+   The header and footer deliberately keep the wider --container shell. */
+main.site-main > .container,
+main.site-main .container {
+  width: min(100% - 2rem, var(--column));
+  margin-inline: auto;
+}
+
 .prose-column {
   max-width: min(100%, var(--column));
 }
@@ -115,7 +381,7 @@ main.site-main {
 
 .site-header {
   position: sticky; top: 0; z-index: 50;
-  background: rgba(251, 248, 242, 0.85);
+  background: var(--header-bg);
   backdrop-filter: saturate(180%) blur(14px);
   -webkit-backdrop-filter: saturate(180%) blur(14px);
   border-bottom: 1px solid var(--line-soft);
@@ -154,15 +420,53 @@ main.site-main {
 }
 .site-nav__link[aria-current="page"],
 .site-nav__link.is-active {
-  background: linear-gradient(135deg, rgba(21, 106, 115, 0.12), rgba(224, 100, 77, 0.12));
+  background: linear-gradient(135deg, var(--nav-active-a), var(--nav-active-b));
   color: var(--teal-deep);
 }
 .site-nav__icon { width: 18px; height: 18px; flex: 0 0 auto; }
+
+/* Nav and the theme control travel together on the right, so adding the
+   toggle leaves the brand/nav balance of the header untouched. */
+.site-header__end {
+  display: flex; align-items: center; gap: 0.75rem;
+  min-width: 0;
+}
+
+/* Theme toggle -------------------------------------------------- */
+
+.theme-toggle {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--ink-soft);
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+.theme-toggle:hover {
+  color: var(--teal-deep);
+  border-color: var(--teal-soft);
+  transform: translateY(-1px);
+}
+.theme-toggle__icon { width: 19px; height: 19px; }
+/* Show whichever icon names the theme the click will move you TO. */
+.theme-toggle__sun { display: none; }
+.theme-toggle__moon { display: inline-flex; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle__sun { display: inline-flex; }
+  :root:not([data-theme="light"]) .theme-toggle__moon { display: none; }
+}
+:root[data-theme="dark"] .theme-toggle__sun { display: inline-flex; }
+:root[data-theme="dark"] .theme-toggle__moon { display: none; }
+:root[data-theme="light"] .theme-toggle__sun { display: none; }
+:root[data-theme="light"] .theme-toggle__moon { display: inline-flex; }
 
 @media (max-width: 720px) {
   .brand__text { display: none; }
   .site-nav__link { padding: 0.45rem 0.6rem; }
   .site-nav__link span:not(.site-nav__icon-wrap) { display: none; }
+  .theme-toggle { width: 36px; height: 36px; }
 }
 
 /* Footer -------------------------------------------------------- */
@@ -271,7 +575,7 @@ article hr {
 
 a {
   color: var(--link);
-  text-decoration-color: rgba(21, 106, 115, 0.35);
+  text-decoration-color: var(--link-underline);
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
   transition: color 0.18s ease, text-decoration-color 0.18s ease;
@@ -308,7 +612,7 @@ a:hover {
 .code-block__bar {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0.5em 0.85em;
-  background: linear-gradient(180deg, var(--bg-soft), rgba(241, 235, 221, 0.6));
+  background: linear-gradient(180deg, var(--bg-soft), var(--bar-grad-b));
   border-bottom: 1px solid var(--line-soft);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
@@ -343,7 +647,7 @@ a:hover {
   font-family: var(--font-mono);
   font-size: 0.92em;
   line-height: 1.6;
-  color: #2c3e44;
+  color: var(--code-ink);
   tab-size: 2;
 }
 .code-block__pre code {
@@ -355,9 +659,9 @@ a:hover {
 .code-block__pre .token.comment,
 .code-block__pre .token.prolog,
 .code-block__pre .token.doctype,
-.code-block__pre .token.cdata { color: #647079; font-style: italic; }
+.code-block__pre .token.cdata { color: var(--code-comment); font-style: italic; }
 
-.code-block__pre .token.punctuation { color: #5b6a72; }
+.code-block__pre .token.punctuation { color: var(--code-punct); }
 
 .code-block__pre .token.namespace { opacity: 0.7; }
 
@@ -367,31 +671,31 @@ a:hover {
 .code-block__pre .token.number,
 .code-block__pre .token.constant,
 .code-block__pre .token.symbol,
-.code-block__pre .token.deleted { color: #b34a2c; }
+.code-block__pre .token.deleted { color: var(--code-number); }
 
 .code-block__pre .token.selector,
 .code-block__pre .token.attr-name,
 .code-block__pre .token.string,
 .code-block__pre .token.char,
 .code-block__pre .token.builtin,
-.code-block__pre .token.inserted { color: #2f7a52; }
+.code-block__pre .token.inserted { color: var(--code-string); }
 
 .code-block__pre .token.operator,
 .code-block__pre .token.entity,
 .code-block__pre .token.url,
 .code-block__pre .language-css .token.string,
-.code-block__pre .style .token.string { color: #156a73; background: transparent; }
+.code-block__pre .style .token.string { color: var(--code-operator); background: transparent; }
 
 .code-block__pre .token.atrule,
 .code-block__pre .token.attr-value,
-.code-block__pre .token.keyword { color: #6a4a9c; font-weight: 600; }
+.code-block__pre .token.keyword { color: var(--code-keyword); font-weight: 600; }
 
 .code-block__pre .token.function,
-.code-block__pre .token.class-name { color: #156a73; font-weight: 600; }
+.code-block__pre .token.class-name { color: var(--code-function); font-weight: 600; }
 
 .code-block__pre .token.regex,
 .code-block__pre .token.important,
-.code-block__pre .token.variable { color: #7d6410; }
+.code-block__pre .token.variable { color: var(--code-variable); }
 
 .code-block__pre .token.important,
 .code-block__pre .token.bold { font-weight: 700; }
@@ -400,8 +704,8 @@ a:hover {
 .code-block__pre .token.entity { cursor: help; }
 
 /* WGSL-specific shader semantics */
-.code-block__pre.language-wgsl .token.attribute { color: #a8481f; font-weight: 600; }
-.code-block__pre.language-wgsl .token.builtin { color: #156a73; font-weight: 600; }
+.code-block__pre.language-wgsl .token.attribute { color: var(--code-wgsl-attr); font-weight: 600; }
+.code-block__pre.language-wgsl .token.builtin { color: var(--code-function); font-weight: 600; }
 
 /* Tables -------------------------------------------------------- */
 
@@ -423,6 +727,9 @@ a:hover {
   text-align: left;
   border-bottom: 1px solid var(--line-soft);
   vertical-align: top;
+  /* Limits, byte sizes and millisecond timings sit in columns all over this
+     site; lining figures keep them comparable down the column. */
+  font-variant-numeric: tabular-nums;
 }
 .table-wrap th {
   background: var(--bg-soft);
@@ -431,7 +738,7 @@ a:hover {
   letter-spacing: 0.02em;
   position: sticky; top: 0;
 }
-.table-wrap tr:nth-child(even) td { background: rgba(241, 235, 221, 0.35); }
+.table-wrap tr:nth-child(even) td { background: var(--row-alt); }
 .table-wrap tr:hover td { background: var(--bg-tint); }
 
 /* Task-list checkboxes ----------------------------------------- */
@@ -478,7 +785,7 @@ ul:has(> .task-list-item) {
 .task-list-item:has(.task-list-item-checkbox:checked) {
   color: var(--ink-mute);
   text-decoration: line-through;
-  text-decoration-color: rgba(122, 138, 146, 0.6);
+  text-decoration-color: var(--strike);
 }
 
 /* Buttons ------------------------------------------------------- */
@@ -513,7 +820,7 @@ ul:has(> .task-list-item) {
   width: 28px; height: 28px;
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--icon-chip);
   color: var(--teal-deep);
   flex: 0 0 auto;
 }
@@ -530,7 +837,7 @@ ul:has(> .task-list-item) {
   margin: 0 auto 2rem;
   width: clamp(120px, 18vw, 220px);
   height: auto;
-  filter: drop-shadow(0 10px 30px rgba(21, 106, 115, 0.2));
+  filter: drop-shadow(0 10px 30px var(--logo-glow));
 }
 .hero__title {
   font-size: var(--fs-3xl);
@@ -718,14 +1025,14 @@ article details[open] > summary::after { content: "−"; }
 /* Selection ----------------------------------------------------- */
 
 ::selection {
-  background: rgba(224, 100, 77, 0.25);
-  color: var(--teal-deep);
+  background: var(--select-bg);
+  color: var(--select-ink);
 }
 
 /* Focus --------------------------------------------------------- */
 
 :focus-visible {
-  outline: 3px solid rgba(21, 106, 115, 0.45);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -733,7 +1040,7 @@ article details[open] > summary::after { content: "−"; }
 /* Section pages ------------------------------------------------- */
 
 .section-intro {
-  background: linear-gradient(135deg, rgba(106, 177, 180, 0.18), rgba(243, 214, 131, 0.18));
+  background: linear-gradient(135deg, var(--intro-a), var(--intro-b));
   border: 1px solid var(--line);
   padding: 1.6rem 1.8rem;
   border-radius: var(--radius-lg);

@@ -14,6 +14,41 @@ The specific question here is how long one spatial compute dispatch actually run
 
 ## Runnable reference implementation
 
+<figure>
+<svg viewBox="0 0 1174 147" role="img" aria-labelledby="cd-flow-t cd-flow-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cd-flow-t">The five calls between a timestamp and a number</title>
+  <desc id="cd-flow-d">Five stages left to right. createQuerySet allocates the timestamp slots once at start-up. The pass descriptor carries timestampWrites naming the begin and end slot indices. resolveQuerySet writes the raw u64 values into a GPU-side buffer with QUERY_RESOLVE usage. copyBufferToBuffer moves them into a MAP_READ buffer. Finally mapAsync and a BigUint64Array view read the pair, and the duration is their difference in nanoseconds.</desc>
+  <defs>
+    <marker id="cd-flow-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="1174" height="147" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">TIMESTAMP → NANOSECONDS · FIVE CALLS</text>
+  <rect x="24" y="44" width="190" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="119" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">createQuerySet</text>
+  <text x="119" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">once, at start-up</text>
+  <rect x="258" y="44" width="190" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="353" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">timestampWrites</text>
+  <text x="353" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">on the pass descriptor</text>
+  <line x1="218" y1="78" x2="252" y2="78" stroke="currentColor" stroke-width="2" marker-end="url(#cd-flow-a)"/>
+  <rect x="492" y="44" width="190" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="587" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">resolveQuerySet</text>
+  <text x="587" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">into a QUERY_RESOLVE buffer</text>
+  <line x1="452" y1="78" x2="486" y2="78" stroke="currentColor" stroke-width="2" marker-end="url(#cd-flow-a)"/>
+  <rect x="726" y="44" width="190" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="821" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">copyBufferToBuffer</text>
+  <text x="821" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">into a MAP_READ buffer</text>
+  <line x1="686" y1="78" x2="720" y2="78" stroke="currentColor" stroke-width="2" marker-end="url(#cd-flow-a)"/>
+  <rect x="960" y="44" width="190" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="1055" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">mapAsync</text>
+  <text x="1055" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">BigUint64Array, a frame later</text>
+  <line x1="920" y1="78" x2="954" y2="78" stroke="currentColor" stroke-width="2" marker-end="url(#cd-flow-a)"/>
+  <text x="24" y="139" font-size="10.5" fill="currentColor" opacity="0.8">Both buffers are created once and reused — allocating them per frame costs more than the pass being timed.</text>
+</svg>
+<figcaption>The two buffers are not redundant: a query set resolves only into a buffer with QUERY_RESOLVE usage, and that usage cannot be combined with MAP_READ, so the copy in the middle is required rather than defensive.</figcaption>
+</figure>
+
 The `ComputePassTimer` below owns a two-query set, a resolve buffer, and a mappable readback buffer, all allocated once. `timeDispatch` wraps a caller-supplied record callback in a `timestampWrites`-instrumented compute pass, resolves, submits, and reads back asynchronously. It exponentially smooths the reading so a single disjoint or quantized sample does not jump the number, and it guards every WebGPU precondition — feature presence, buffer map state, disjoint deltas — so it degrades cleanly instead of throwing.
 
 ```typescript
@@ -152,11 +187,81 @@ Because `readBack` trails the dispatch it measured by a submission or two, the H
 
 ## Interpreting the reading
 
+<figure>
+<svg viewBox="0 0 455 276" role="img" aria-labelledby="cd-read-t cd-read-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cd-read-t">What a compute-pass duration is and is not telling you</title>
+  <desc id="cd-read-d">A table of four things a reader might assume a compute pass timestamp measures, with whether it does. It does measure the GPU time between the pass beginning and ending. It does not measure CPU encoding time, which happens before submission. It does not measure queue wait, the time between submit and the pass actually starting. It does not measure memory residency stalls that happen inside other passes, even when those stalls were caused by this pass’s allocations.</desc>
+  <defs>
+    <marker id="cd-read-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="455" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">WHAT THE NUMBER COVERS</text>
+  <text x="250" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Included?</text>
+  <line x1="24" y1="70" x2="290" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">GPU time inside the pass</text>
+  <rect x="216" y="81" width="68" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="250" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">yes</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">CPU encode time</text>
+  <rect x="216" y="123" width="68" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="250" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">no</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Queue wait before the pass</text>
+  <rect x="216" y="165" width="68" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="250" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">no</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Stalls caused elsewhere</text>
+  <rect x="216" y="207" width="68" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="250" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">no</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">If the passes sum to 4 ms and the frame takes 16, the problem is not in any pass.</text>
+</svg>
+<figcaption>The gap between the sum of the pass durations and the wall-clock frame time is where the other three live, and watching that gap is often more informative than watching any individual pass.</figcaption>
+</figure>
+
 A timestamp delta measures GPU execution, not the wall time you feel as jank, and the two diverge in ways worth knowing before you act on the number. The first sample after a pipeline is created is almost always an outlier: the driver compiles and warms the shader on first use, and the initial dispatch pays that one-off cost inside the timed span. Discard the first few readings, or warm the pipeline with a throwaway dispatch before the timer goes live, so the EMA reflects steady-state cost rather than compilation.
 
 A single-pass delta also hides *why* a pass is slow. A scatter that reads 8 ms could be arithmetic-bound, memory-bandwidth-bound on the ten-million-point payload, or serialized on atomic contention into a few hot cells — the timer reports the total, not the cause. Treat it as the signal that tells you *which* pass to open, then reach for [workgroup occupancy optimization for spatial kernels](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/workgroup-occupancy-optimization-for-spatial-kernels/) to find the mechanism. Conversely, if the GPU delta is small but the frame still stutters, the cost is on the CPU recording side or in readback stalls, not in the pass this timer measures — a `performance.now()` bracket around `submit` will confirm it. Comparing the GPU delta against that CPU bracket is the fastest way to classify a frame as GPU-bound or record-bound.
 
 ## Parameter reference
+
+<figure>
+<svg viewBox="0 0 894 268" role="img" aria-labelledby="cd-params-t cd-params-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cd-params-t">Timestamp overhead against the pass being measured</title>
+  <desc id="cd-params-d">A bar chart in microseconds showing the cost of instrumentation relative to the work. A compute pass measured here takes about 448 microseconds. The two timestamp writes cost roughly 1.2 microseconds together. Resolving the query set costs about 3 microseconds and the copy to the readback buffer about 2. Total instrumentation is around 6 microseconds, or about 1.4 percent of the pass.</desc>
+  <defs>
+    <marker id="cd-params-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="894" height="268" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">INSTRUMENTATION COST · µs</text>
+  <rect x="164.0" y="58" width="597.3" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">The compute pass</text>
+  <text x="771" y="83" font-size="11" fill="currentColor" opacity="0.9">448 µs</text>
+  <rect x="164.0" y="126" width="1.6" height="42" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <rect x="165.6" y="126" width="4.0" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <rect x="169.6" y="126" width="2.7" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Instrumentation</text>
+  <text x="182" y="151" font-size="11" fill="currentColor" opacity="0.9">≈6 µs (1.4%)</text>
+  <line x1="164" y1="188" x2="804" y2="188" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="164" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="271" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">80</text>
+  <text x="377" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">160</text>
+  <text x="484" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">240</text>
+  <text x="591" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">320</text>
+  <text x="697" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">400</text>
+  <text x="804" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">480 µs</text>
+  <rect x="164" y="227" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="181" y="236" font-size="10" fill="currentColor" opacity="0.85">measured work</text>
+  <rect x="284" y="227" width="11" height="11" rx="2" fill="var(--violet-soft)" stroke="var(--violet)"/>
+  <text x="301" y="236" font-size="10" fill="currentColor" opacity="0.85">timestamp writes</text>
+  <rect x="414" y="227" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="431" y="236" font-size="10" fill="currentColor" opacity="0.85">resolve</text>
+  <rect x="497" y="227" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="514" y="236" font-size="10" fill="currentColor" opacity="0.85">copy</text>
+  <text x="24" y="262" font-size="10.5" fill="currentColor" opacity="0.78">It stops being cheap on very short passes — instrumenting a 10 µs pass adds more than half its cost again.</text>
+</svg>
+<figcaption>The instrumentation is cheap enough to leave on in a staging build and measurable enough that it should be subtracted when comparing a profiled build against an unprofiled one.</figcaption>
+</figure>
 
 Every tunable value in the implementation, with guidance for spatial compute workloads. These tables scroll horizontally on narrow viewports.
 

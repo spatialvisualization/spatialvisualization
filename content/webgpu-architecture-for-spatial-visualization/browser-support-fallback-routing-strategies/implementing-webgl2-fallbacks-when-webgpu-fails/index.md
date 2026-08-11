@@ -20,6 +20,7 @@ The precise sub-problem here is narrow: a spatial session has reached the moment
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="760" height="446" fill="var(--canvas,#fbf8f2)"/>
   <!-- column headers -->
   <g text-anchor="middle">
     <rect x="30" y="20" width="300" height="40" rx="6" fill="var(--teal,#156a73)" fill-opacity="0.16" stroke="var(--teal,#156a73)" stroke-width="1.6"/>
@@ -187,6 +188,54 @@ Multi-pass operations — iterative spatial clustering, heat-map density accumul
 
 ## Parameter and configuration reference
 
+<figure>
+<svg viewBox="0 0 481 276" role="img" aria-labelledby="fb-tiers-t fb-tiers-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="fb-tiers-t">What each rendering tier keeps and what it gives up</title>
+  <desc id="fb-tiers-d">A comparison of three rendering tiers. The WebGPU tier does GPU compute for reprojection and culling, keeps the spatial index in a storage buffer, has no per-frame upload, and targets the full dataset. The WebGL 2.0 tier has no compute stage so reprojection moves to the CPU, keeps the index on the CPU side, uploads transformed vertices every frame, and targets a decimated dataset. The Canvas 2D tier has no GPU stage at all, uses a CPU index, redraws the whole scene per frame, and targets an overview-only dataset.</desc>
+  <defs>
+    <marker id="fb-tiers-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="481" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">RENDERING TIERS · WHAT SURVIVES A DEMOTION</text>
+  <text x="202" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">WebGPU</text>
+  <text x="300" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">WebGL 2.0</text>
+  <text x="398" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Canvas 2D</text>
+  <line x1="24" y1="70" x2="447" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Reprojection</text>
+  <rect x="159" y="81" width="86" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="202" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">compute pass</text>
+  <rect x="257" y="81" width="86" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="300" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">CPU</text>
+  <rect x="355" y="81" width="86" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="398" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">CPU</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Spatial index</text>
+  <rect x="159" y="123" width="86" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="202" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">storage buffer</text>
+  <rect x="257" y="123" width="86" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="300" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">CPU side</text>
+  <rect x="355" y="123" width="86" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="398" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">CPU side</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Per-frame upload</text>
+  <rect x="159" y="165" width="86" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="202" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">none</text>
+  <rect x="257" y="165" width="86" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="300" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">vertices</text>
+  <rect x="355" y="165" width="86" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="398" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">whole scene</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Dataset served</text>
+  <rect x="159" y="207" width="86" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="202" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">full</text>
+  <rect x="257" y="207" width="86" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="300" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">decimated</text>
+  <rect x="355" y="207" width="86" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="398" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">overview</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">Keep one rendering interface across all three so the application never branches on tier.</text>
+</svg>
+<figcaption>A demotion is not just slower — it changes what the map is allowed to show. Deciding the decimation factor per tier up front is what keeps the fallback honest instead of letting it try the full dataset and stall.</figcaption>
+</figure>
+
 Every tunable value in the implementation above, with the spatial-workload reasoning behind it:
 
 | Parameter | Value | Why this value for spatial data |
@@ -204,6 +253,45 @@ Every tunable value in the implementation above, with the spatial-workload reaso
 WebGPU enforces 256-byte alignment for dynamic uniform-buffer offsets and type-based alignment for struct members; WebGL2's rules are more relaxed but it needs explicit `TEXTURE_BUFFER` objects (read via `samplerBuffer`) for datasets too large for a uniform block. When migrating a `storage` binding, map it to either a chunked `UNIFORM_BUFFER` or a `TEXTURE_BUFFER` (which is itself gated on `EXT_color_buffer_float`). Deriving the fallback stride from the shared alignment rules — rather than maintaining two hand-written layouts — is what keeps the two tiers byte-compatible.
 
 ## Failure modes specific to this sub-topic
+
+<figure>
+<svg viewBox="0 0 1035 254" role="img" aria-labelledby="fb-gate-t fb-gate-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="fb-gate-t">The capability gate that chooses a tier</title>
+  <desc id="fb-gate-d">A decision diagram for tier selection. The question asks whether a WebGPU device resolved within the probe timeout and reported limits above the gates: 128 megabytes of maxBufferSize and 64 megabytes of maxStorageBufferBindingSize. On the yes branch the application commits to the WebGPU tier and builds compute and render pipelines. On the no branch it commits to the WebGL 2.0 tier, building a CPU spatial index and a decimated vertex path, and only falls through to Canvas 2D if no WebGL 2.0 context is available either.</desc>
+  <defs>
+    <marker id="fb-gate-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="1035" height="254" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">CAPABILITY GATE · ONE DECISION AT START-UP</text>
+  <rect x="24" y="100" width="301" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="174" y="126" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Device resolved and limits clear the gates?</text>
+  <text x="174" y="148" text-anchor="middle" font-size="10.5" fill="var(--ink)">1500 ms probe · 128 MB · 64 MB</text>
+  <rect x="367" y="46" width="301" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="518" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Commit to the WebGPU tier</text>
+  <text x="518" y="94" text-anchor="middle" font-size="10.5" fill="var(--ink)">compute + render pipelines</text>
+  <path d="M329 135 L346 135 L346 80" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fb-gate-a)"/>
+  <line x1="346" y1="80" x2="361" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#fb-gate-a)"/>
+  <text x="333" y="72" font-size="10" font-style="italic" fill="currentColor" opacity="0.85">yes</text>
+  <rect x="710" y="46" width="301" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="860" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Full dataset resident</text>
+  <text x="860" y="94" text-anchor="middle" font-size="10.5" fill="var(--ink)">no per-frame upload</text>
+  <line x1="672" y1="80" x2="704" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#fb-gate-a)"/>
+  <rect x="367" y="155" width="301" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="518" y="181" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Commit to WebGL 2.0</text>
+  <text x="518" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">CPU index, decimated vertices</text>
+  <path d="M329 135 L346 135 L346 190" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fb-gate-a)"/>
+  <line x1="346" y1="190" x2="361" y2="190" stroke="currentColor" stroke-width="2" marker-end="url(#fb-gate-a)"/>
+  <text x="333" y="182" font-size="10" font-style="italic" fill="currentColor" opacity="0.85">no</text>
+  <rect x="710" y="155" width="301" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="860" y="181" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Canvas 2D if even that fails</text>
+  <text x="860" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">overview rendering only</text>
+  <line x1="672" y1="190" x2="704" y2="190" stroke="currentColor" stroke-width="2" marker-end="url(#fb-gate-a)"/>
+  <text x="24" y="244" font-size="10.5" fill="currentColor" opacity="0.78">Log the chosen tier and the reason — it is the first thing you will want in a bug report.</text>
+</svg>
+<figcaption>Commit once, at start-up. A gate re-evaluated per frame produces a map that flickers between tiers under memory pressure, which is worse for the user than either tier consistently.</figcaption>
+</figure>
 
 - **Transient `null` adapter under driver load.** A busy or recovering driver returns `null` on otherwise capable hardware, so a single probe miss wrongly demotes the session permanently. *Detection:* the 1500 ms timeout fires while a later retry would succeed. *Fix:* retry with backoff via the device-polling pattern before committing to Tier 2; never demote a capable device on one transient miss.
 - **Silent precision loss with no thrown error.** A wrong fallback stride or a `mediump` vertex shader produces no exception at all — geometry simply tears at high zoom. *Detection:* belongs in CI, not runtime; snapshot a known tile on each tier and diff against a reference render. *Fix:* force `highp float` and derive the stride from the alignment rules.

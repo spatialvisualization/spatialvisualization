@@ -16,6 +16,42 @@ The naive guard — a `hasInitialized` ref that skips the second setup — makes
 
 ## Runnable reference implementation
 
+<figure>
+<svg viewBox="0 0 569 335" role="img" aria-labelledby="rxl-registry-t rxl-registry-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="rxl-registry-t">A registry that makes cleanup impossible to forget</title>
+  <desc id="rxl-registry-d">Three steps. First, every resource is created through a single track helper rather than being called directly, so nothing can be allocated without being recorded. Second, the helper pushes the resource onto a per-effect list keyed to that mount, so a remount gets a fresh list rather than sharing one. Third, the effect cleanup walks the list in reverse and destroys everything on it, which means adding a new buffer to the effect requires no change to the cleanup at all.</desc>
+  <defs>
+    <marker id="rxl-registry-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="569" height="335" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">RESOURCE REGISTRY · THREE STEPS</text>
+  <circle cx="36" cy="78" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="241" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="178" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Allocate only through track()</text>
+  <text x="178" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">const buf = track(device.createBuffer(...))</text>
+  <text x="325" y="82" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">nothing escapes the registry</text>
+  <circle cx="36" cy="174" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="139" width="241" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="178" y="165" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">One list per mount</text>
+  <text x="178" y="187" text-anchor="middle" font-size="10.5" fill="var(--ink)">created inside the effect body</text>
+  <text x="325" y="178" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">a remount gets a fresh list</text>
+  <line x1="178" y1="115" x2="178" y2="133" stroke="currentColor" stroke-width="2" marker-end="url(#rxl-registry-a)"/>
+  <circle cx="36" cy="268" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="272" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="234" width="241" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="178" y="260" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Cleanup walks it in reverse</text>
+  <text x="178" y="282" text-anchor="middle" font-size="10.5" fill="var(--ink)">for (const r of list.reverse()) r.destroy()</text>
+  <text x="325" y="272" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">new resources need no new cleanup</text>
+  <line x1="178" y1="210" x2="178" y2="228" stroke="currentColor" stroke-width="2" marker-end="url(#rxl-registry-a)"/>
+  <text x="24" y="323" font-size="10.5" fill="currentColor" opacity="0.78">Assert that the list is empty after cleanup in development — a non-empty list means something escaped.</text>
+</svg>
+<figcaption>The value of the pattern is that it removes the failure mode rather than documenting it. A buffer added to the effect two years from now by someone who has never read this page is still destroyed, because the only way to create it was through the helper.</figcaption>
+</figure>
+
 The pattern is a *disposal scope*: a small object that collects teardown callbacks and runs them once, in reverse order, and that disposes any resource registered *after* it has already closed. That last property is what defeats the async race — when `requestDevice()` resolves after cleanup has run, registering the device destroys it on the spot instead of leaking it. The scope lives in a `useRef` so it is stable across re-renders, and the `useEffect` cleanup is the single, idempotent teardown path. GPU objects that own VRAM (`GPUBuffer`, `GPUTexture`, `GPUQuerySet`, `GPUDevice`) expose `destroy()`; pipelines and shader modules are garbage-collected and need no explicit release, so the scope also accepts a plain callback for any non-`destroy` cleanup such as unsubscribing from `device.lost`.
 
 ```typescript
@@ -137,6 +173,7 @@ Two invariants make this correct under every ordering. First, `dispose()` short-
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="340" fill="var(--canvas,#fbf8f2)"/>
   <!-- timeline axis -->
   <circle cx="40" cy="70" r="3.5" fill="currentColor"/>
   <line x1="40" y1="70" x2="860" y2="70" stroke="currentColor" stroke-width="1.5" marker-end="url(#rsm-arr)"/>
@@ -179,6 +216,45 @@ Two invariants make this correct under every ordering. First, `dispose()` short-
 </figure>
 
 ## Parameter reference
+
+<figure>
+<svg viewBox="0 0 500 276" role="img" aria-labelledby="rxl-fail-t rxl-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="rxl-fail-t">Where GPU resources escape a React lifecycle</title>
+  <desc id="rxl-fail-d">A table of four escape routes with symptom and fix. A resource created in a module scope rather than in an effect survives every unmount, so it leaks once per hot reload and the fix is to move it into the effect. A resource captured in a stale closure is destroyed by the wrong cleanup, producing a use-after-destroy, and the fix is to read it from a ref. A resource created inside a render body is created on every render, and the fix is an effect or a memo. A device requested per component means one device per map instance, and the fix is a single shared device provider.</desc>
+  <defs>
+    <marker id="rxl-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="500" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ESCAPE ROUTE · SYMPTOM · FIX</text>
+  <text x="268" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Symptom</text>
+  <text x="396" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Fix</text>
+  <line x1="24" y1="70" x2="459" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">created at module scope</text>
+  <rect x="211" y="81" width="115" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="268" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">leaks per hot reload</text>
+  <rect x="338" y="81" width="115" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="396" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">move into the effect</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">captured in a stale closure</text>
+  <rect x="211" y="123" width="115" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="268" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">use after destroy</text>
+  <rect x="338" y="123" width="115" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="396" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">read through a ref</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">created in the render body</text>
+  <rect x="211" y="165" width="115" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="268" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">one per render</text>
+  <rect x="338" y="165" width="115" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="396" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">effect or memo</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">device per component</text>
+  <rect x="211" y="207" width="115" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="268" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">N devices, N maps</text>
+  <rect x="338" y="207" width="115" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="396" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">one shared provider</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">One device per page, created above the component tree and passed down through context.</text>
+</svg>
+<figcaption>The last row is the expensive one. A second device is not just wasted memory — the two devices cannot share a buffer, so any data used by both maps is stored twice and uploaded twice.</figcaption>
+</figure>
 
 Every tunable and structural choice in the implementation above, with guidance for spatial React apps. These tables scroll horizontally on narrow viewports.
 

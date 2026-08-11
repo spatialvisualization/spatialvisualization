@@ -133,7 +133,7 @@ watch(device, (dev) => {
 The correctness of the whole arrangement rests on the interaction between `disposed` and `device.lost`. When the component unmounts, `onScopeDispose` sets `disposed = true` and calls `dev.destroy()`; that destroy resolves the `lost` promise with reason `"destroyed"`, but the subscription's first line returns early because `disposed` is set, so no retry storm is triggered. When the *driver* drops the device, `disposed` is false and the reason is not `"destroyed"`, so the subscription nulls the refs and calls `acquire()` again up to `maxRetries` times. The two paths never cross, which is what makes teardown deterministic and recovery automatic from the same handler.
 
 <figure class="diagram">
-<svg viewBox="0 0 900 330" role="img" aria-labelledby="vdl-t vdl-d" xmlns="http://www.w3.org/2000/svg" style="max-width:900px;margin:1.5rem auto;display:block;font-family:inherit">
+<svg viewBox="16 16 717 323" role="img" aria-labelledby="vdl-t vdl-d" xmlns="http://www.w3.org/2000/svg" style="max-width:760px;margin:1.5rem auto;display:block;font-family:inherit">
   <title id="vdl-t">Device lifecycle state machine driven by onMounted, device.lost, and onScopeDispose</title>
   <desc id="vdl-d">The composable starts in idle. onMounted triggers a transition to acquiring, which requests an adapter and device. On success it moves to ready, where the queue accepts submissions. If navigator.gpu is missing or no adapter is returned, it moves to unsupported. From ready, a driver-side device.lost with a reason other than destroyed moves to lost, which loops back to acquiring for a transparent retry up to the retry limit. From any state, onScopeDispose calls destroy and returns to idle; because the disposed flag is set first, the destroyed loss reason does not trigger a retry. This separates intentional teardown from genuine device loss.</desc>
   <defs>
@@ -141,6 +141,7 @@ The correctness of the whole arrangement rests on the interaction between `dispo
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="16" y="16" width="717" height="323" fill="var(--canvas,#fbf8f2)"/>
   <!-- states -->
   <rect x="40" y="130" width="110" height="46" rx="10" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-width="1.5"/>
   <text x="95" y="158" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">idle</text>
@@ -177,6 +178,45 @@ The correctness of the whole arrangement rests on the interaction between `dispo
 
 ## Parameter reference
 
+<figure>
+<svg viewBox="0 0 464 276" role="img" aria-labelledby="vdl-share-t vdl-share-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="vdl-share-t">One device per app, or one per component?</title>
+  <desc id="vdl-share-d">A comparison of two device-ownership models across four consequences. A shared device held by a provider means buffers can be shared between map components, VRAM is counted once, a device loss is handled in one place, and components must not destroy it. A device per component means no sharing is possible, VRAM scales with the number of maps, each component duplicates loss handling, and each owns its own cleanup — simpler in isolation and wrong at scale.</desc>
+  <defs>
+    <marker id="vdl-share-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="464" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">DEVICE OWNERSHIP MODELS</text>
+  <text x="238" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Shared provider</text>
+  <text x="352" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Per component</text>
+  <line x1="24" y1="70" x2="410" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Buffer sharing</text>
+  <rect x="186" y="81" width="103" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="238" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">possible</text>
+  <rect x="301" y="81" width="103" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="352" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">impossible</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">VRAM for N maps</text>
+  <rect x="186" y="123" width="103" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="238" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">counted once</text>
+  <rect x="301" y="123" width="103" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="352" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">N times</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Device-loss handling</text>
+  <rect x="186" y="165" width="103" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="238" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">one place</text>
+  <rect x="301" y="165" width="103" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="352" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">N places</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Cleanup responsibility</text>
+  <rect x="186" y="207" width="103" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="238" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">the provider only</text>
+  <rect x="301" y="207" width="103" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="352" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">each component</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">Provide the device with Vue’s provide/inject and let components inject it read-only.</text>
+</svg>
+<figcaption>The per-component model is easier to write and harder to live with. Two maps on one page showing the same dataset will hold two copies of it in VRAM, and neither component has any way to discover the other.</figcaption>
+</figure>
+
 Every tunable and structural choice in the composable, with guidance for Vue-hosted spatial components. These tables scroll horizontally on narrow viewports.
 
 | Parameter / choice | Value | Guidance |
@@ -193,6 +233,45 @@ Every tunable and structural choice in the composable, with guidance for Vue-hos
 The `onScopeDispose` versus `onUnmounted` choice is the one that bites first: a composable pulled into a shared `effectScope` (common when a spatial engine groups device, layer, and stream composables) never receives `onUnmounted`, so a device acquired there would leak on scope teardown. For the authoritative semantics of `GPUDevice.lost` and its `reason` values, consult the [MDN GPUDevice.lost reference](https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/lost) and the [W3C WebGPU specification](https://www.w3.org/TR/webgpu/).
 
 ## Failure modes
+
+<figure>
+<svg viewBox="0 0 720 254" role="img" aria-labelledby="vdl-recover-t vdl-recover-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="vdl-recover-t">What a composable does when the device is lost</title>
+  <desc id="vdl-recover-d">A decision diagram for device loss inside a composable. The question asks whether the loss reason was destroyed, meaning the application called destroy deliberately, or unknown, meaning the driver reset. On the destroyed branch the composable treats the loss as intentional, tears down and does not re-acquire, because re-acquiring would resurrect a map the application meant to dispose. On the unknown branch it clears the resource registry, re-acquires a device through the shared provider, and rebuilds pipelines and buffers from the capability record.</desc>
+  <defs>
+    <marker id="vdl-recover-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="720" height="254" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">DEVICE LOST · TWO REASONS, TWO RESPONSES</text>
+  <rect x="24" y="100" width="196" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="122" y="126" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">device.lost reason</text>
+  <text x="122" y="148" text-anchor="middle" font-size="10.5" fill="var(--ink)">"destroyed" or "unknown"</text>
+  <rect x="262" y="46" width="196" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="360" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">destroyed — intentional</text>
+  <text x="360" y="94" text-anchor="middle" font-size="10.5" fill="var(--ink)">tear down, do not re-acquire</text>
+  <path d="M224 135 L241 135 L241 80" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#vdl-recover-a)"/>
+  <line x1="241" y1="80" x2="256" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#vdl-recover-a)"/>
+  <text x="228" y="72" font-size="10" font-style="italic" fill="currentColor" opacity="0.85">yes</text>
+  <rect x="500" y="46" width="196" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="598" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Leave the scope disposed</text>
+  <text x="598" y="94" text-anchor="middle" font-size="10.5" fill="var(--ink)">the app meant this</text>
+  <line x1="462" y1="80" x2="494" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#vdl-recover-a)"/>
+  <rect x="262" y="155" width="196" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="360" y="181" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">unknown — driver reset</text>
+  <text x="360" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">clear the registry</text>
+  <path d="M224 135 L241 135 L241 190" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#vdl-recover-a)"/>
+  <line x1="241" y1="190" x2="256" y2="190" stroke="currentColor" stroke-width="2" marker-end="url(#vdl-recover-a)"/>
+  <text x="228" y="182" font-size="10" font-style="italic" fill="currentColor" opacity="0.85">no</text>
+  <rect x="500" y="155" width="196" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="598" y="181" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Re-acquire and rebuild</text>
+  <text x="598" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">from the capability record</text>
+  <line x1="462" y1="190" x2="494" y2="190" stroke="currentColor" stroke-width="2" marker-end="url(#vdl-recover-a)"/>
+  <text x="24" y="244" font-size="10.5" fill="currentColor" opacity="0.78">The lost promise resolves once and never rejects — treat it as a one-shot signal, not an event stream.</text>
+</svg>
+<figcaption>Branching on the reason is what stops a recovery loop from fighting a deliberate teardown. A composable that always re-acquires will resurrect a map the moment the application disposes it, and the symptom is a device count that only ever grows.</figcaption>
+</figure>
 
 - **Orphaned device from unmount during acquisition.** The component unmounts while `requestDevice()` is still pending, so the resolved device is never destroyed. Detection: device count in `about:gpu` climbs by one on every quick route change through the map view. Fix: set `disposed` in `onScopeDispose` and check it after each `await`, destroying the late device inline — exactly the `if (disposed) { dev.destroy(); return; }` branch above.
 - **Retry storm on intentional teardown.** Calling `device.destroy()` resolves `device.lost`; if the handler does not filter reason `"destroyed"`, it re-acquires a device the component no longer wants, sometimes recursively. Detection: `status` flickers to `"acquiring"` immediately after navigating away, and a new device appears post-unmount. Fix: gate the handler on `disposed` first and on `info.reason !== "destroyed"` second.

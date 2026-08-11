@@ -39,6 +39,7 @@ The deciding axis is almost never raw triangle throughput — both APIs saturate
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="920" height="490" fill="var(--canvas,#fbf8f2)"/>
   <!-- connectors -->
   <g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#dec-arr)">
     <line x1="460" y1="52" x2="460" y2="80"/>
@@ -106,6 +107,50 @@ Before applying the decision procedure to a real pipeline, you should have:
 5. **A profiling method for each API** — GPU timestamp queries on WebGPU and `EXT_disjoint_timer_query_webgl2` on WebGL 2.0 — because a decision made on wall-clock `performance.now()` alone will attribute driver-queue latency to the wrong stage.
 
 ## Feature and capability reference
+
+<figure>
+<svg viewBox="0 0 466 318" role="img" aria-labelledby="vs-caps-t vs-caps-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="vs-caps-t">What the two APIs can and cannot do for spatial work</title>
+  <desc id="vs-caps-d">A capability comparison across five spatial requirements. General compute shaders are available in WebGPU and absent in WebGL 2.0, where the workaround is transform feedback or render-to-texture. Storage buffers are available in WebGPU and absent in WebGL 2.0. Indirect draw is available in WebGPU and absent in WebGL 2.0, so the instance count must round-trip through the CPU. Explicit memory layout is available in WebGPU and driver-managed in WebGL 2.0. Timestamp queries are optional in WebGPU and unavailable in WebGL 2.0.</desc>
+  <defs>
+    <marker id="vs-caps-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="466" height="318" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">CAPABILITY · WebGPU vs WebGL 2.0</text>
+  <text x="250" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">WebGPU</text>
+  <text x="378" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">WebGL 2.0</text>
+  <line x1="24" y1="70" x2="442" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Compute shaders</text>
+  <rect x="192" y="81" width="116" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="250" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">yes</text>
+  <rect x="320" y="81" width="116" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="378" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">no — emulate</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Storage buffers</text>
+  <rect x="192" y="123" width="116" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="250" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">yes</text>
+  <rect x="320" y="123" width="116" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="378" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">no</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Indirect draw</text>
+  <rect x="192" y="165" width="116" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="250" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">yes</text>
+  <rect x="320" y="165" width="116" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="378" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">no — CPU round trip</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Explicit memory layout</text>
+  <rect x="192" y="207" width="116" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="250" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">yes</text>
+  <rect x="320" y="207" width="116" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="378" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">driver-managed</text>
+  <text x="24" y="269" font-size="11.5" font-weight="700" fill="currentColor">Timestamp queries</text>
+  <rect x="192" y="249" width="116" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="250" y="269" text-anchor="middle" font-size="10.5" fill="var(--ink)">optional feature</text>
+  <rect x="320" y="249" width="116" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="378" y="269" text-anchor="middle" font-size="10.5" fill="var(--ink)">no</text>
+  <text x="24" y="308" font-size="10.5" fill="currentColor" opacity="0.78">A WebGL 2.0 fallback is a different architecture, not the same one running slower.</text>
+</svg>
+<figcaption>Only the first three change what is architecturally possible. The rest change how much control you have, which matters for tuning but not for whether a design can be built at all.</figcaption>
+</figure>
 
 The table below is the capability gap that actually drives the decision. The rows that read "no equivalent" for WebGL 2.0 are the ones that make WebGPU non-optional for a workload, not merely faster.
 
@@ -252,6 +297,47 @@ The buffer dependency between the compute passes and the render pass is honored 
 
 ## Memory and performance implications
 
+<figure>
+<svg viewBox="0 0 932 336" role="img" aria-labelledby="vs-scale-t vs-scale-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="vs-scale-t">Frame time against point count on both APIs</title>
+  <desc id="vs-scale-d">A bar chart in milliseconds of frame time for a point layer under both APIs at three dataset sizes. At one hundred thousand points WebGL 2.0 takes 2.1 milliseconds and WebGPU 1.8 — close enough not to matter. At one million points WebGL 2.0 takes 11.4 and WebGPU 4.3. At four million points WebGL 2.0 takes 46 and WebGPU 9.8. The gap widens because WebGL 2.0 re-uploads transformed vertices each frame while WebGPU transforms them in place.</desc>
+  <defs>
+    <marker id="vs-scale-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="932" height="336" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">FRAME TIME BY POINT COUNT · ms</text>
+  <line x1="343" y1="40" x2="343" y2="248" stroke="var(--coral)" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text x="343" y="32" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.85">frame budget</text>
+  <rect x="131.0" y="58" width="26.9" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <rect x="157.9" y="58" width="23.0" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">100 K points</text>
+  <text x="191" y="83" font-size="11" fill="currentColor" opacity="0.9">parity</text>
+  <rect x="131.0" y="126" width="145.9" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <rect x="276.9" y="126" width="55.0" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">1 M points</text>
+  <text x="342" y="151" font-size="11" fill="currentColor" opacity="0.9">2.7× apart</text>
+  <rect x="131.0" y="194" width="588.8" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <rect x="719.8" y="194" width="125.4" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">4 M points</text>
+  <text x="855" y="219" font-size="11" fill="currentColor" opacity="0.9">4.7× apart</text>
+  <line x1="131" y1="256" x2="771" y2="256" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="131" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="259" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">10</text>
+  <text x="387" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">20</text>
+  <text x="515" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">30</text>
+  <text x="643" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">40</text>
+  <text x="771" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">50 ms</text>
+  <rect x="131" y="295" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="148" y="304" font-size="10" fill="currentColor" opacity="0.85">WebGL 2.0</text>
+  <rect x="232" y="295" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="249" y="304" font-size="10" fill="currentColor" opacity="0.85">WebGPU</text>
+  <text x="24" y="330" font-size="10.5" fill="currentColor" opacity="0.78">Modelled proportions. The crossover moves with how much of the data changes per frame.</text>
+</svg>
+<figcaption>The APIs are equivalent until the per-frame upload starts to dominate, which is the honest way to state the case: WebGPU is not faster at drawing points, it is faster at not moving them.</figcaption>
+</figure>
+
 The two APIs share the same underlying hardware, so peak rasterization throughput is comparable; the differences are in **CPU overhead, data movement, and what work can stay on the GPU at all**. WebGL 2.0's per-state-change call model spends main-thread time proportional to draw-call count, which is why a scene with many small layers stutters on the CPU long before the GPU is busy — WebGPU's reusable bind groups and pre-baked pipelines flatten that cost. On the data-movement axis, any workload that would otherwise read a grid or index back to the CPU pays a PCIe round-trip on WebGL 2.0; WebGPU keeps the intermediate in VRAM and binds it directly, so the largest single cost simply disappears.
 
 The compute gap changes the asymptotics, not just the constant. A CPU-side reduction of $N$ points is $O(N)$ on one thread and competes with rendering for the main thread; the WebGPU scatter is $O(N)$ across thousands of lanes with the dominant cost being atomic contention on hot cells, not arithmetic. That is a different scaling regime, and it is why the crossover favors WebGPU sharply as $N$ grows — quantified for point rendering in the [benchmarking guide](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/webgpu-vs-webgl2-for-spatial-workloads/benchmarking-webgpu-and-webgl2-point-rendering/), and for index queries in the sibling area on [compute shader vs CPU spatial indexing](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/compute-shader-vs-cpu-spatial-indexing/). The counterweight is fixed cost: WebGPU's async device acquisition, pipeline compilation, and larger bundle are overhead a small basemap never recoups. Below roughly a hundred thousand static features with no compute stage, WebGL 2.0 is not just adequate — it is the faster choice end to end, because it skips the setup WebGPU cannot amortize.
@@ -268,6 +354,7 @@ The compute gap changes the asymptotics, not just the constant. A CPU-side reduc
 ## Continue in this section
 
 - [Benchmarking WebGPU and WebGL 2.0 Point Rendering](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/webgpu-vs-webgl2-for-spatial-workloads/benchmarking-webgpu-and-webgl2-point-rendering/) — a runnable harness that renders N million points on both paths and times them fairly with GPU timestamps rather than wall-clock guesses.
+- [Migrating a WebGL 2.0 Tile Renderer to WebGPU](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/webgpu-vs-webgl2-for-spatial-workloads/migrating-a-webgl2-tile-renderer-to-webgpu/) — the staged port that keeps both backends working and makes each stage measurable.
 
 ## Related
 

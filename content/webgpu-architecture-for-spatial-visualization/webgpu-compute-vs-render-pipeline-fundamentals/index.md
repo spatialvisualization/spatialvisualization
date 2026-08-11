@@ -20,6 +20,7 @@ A common breaking point in production GIS rendering is the moment a coordinate a
       <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="800" height="400" fill="var(--canvas,#fbf8f2)"/>
   <!-- Top row: CPU upload then GPU storage -->
   <!-- DS -->
   <g>
@@ -123,7 +124,92 @@ The lifecycle divergence between the two pipeline kinds begins at creation. A co
 
 For GIS workloads the load-bearing line in that table is the shared usage flag: a buffer created with `GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX` is written by a compute pass and then bound directly as vertex input, eliminating the CPU round-trip that dominates large-dataset frame time. Adapter limits in the final row decide whether continental data fits at all — see [How to Configure WebGPU Adapter Limits for Large GeoJSON](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/webgpu-compute-vs-render-pipeline-fundamentals/how-to-configure-webgpu-adapter-limits-for-large-geojson/) for negotiating elevated ceilings.
 
+<figure>
+<svg viewBox="0 0 457 360" role="img" aria-labelledby="cvr-desc-t cvr-desc-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cvr-desc-t">What each pipeline kind demands at creation time</title>
+  <desc id="cvr-desc-d">A two-column comparison of the compute and render pipeline descriptors. Shader stages: a compute pipeline declares a compute entry point only, a render pipeline declares vertex and fragment. Vertex buffer layout, primitive state and attachment formats are not applicable to a compute pipeline and required for a render pipeline. Both require a bind group layout. Creation cost is low for a compute pipeline and high for a render pipeline because the driver compiles and links the full raster state.</desc>
+  <defs>
+    <marker id="cvr-desc-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="457" height="360" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">DESCRIPTOR SURFACE · COMPUTE vs RENDER</text>
+  <text x="235" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Compute pipeline</text>
+  <text x="367" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Render pipeline</text>
+  <line x1="24" y1="70" x2="433" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Shader stages</text>
+  <rect x="175" y="81" width="120" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="235" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">compute entry point</text>
+  <rect x="307" y="81" width="120" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="367" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">vertex + fragment</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Vertex layout</text>
+  <text x="235" y="143" text-anchor="middle" font-size="10.5" fill="currentColor">not applicable</text>
+  <rect x="307" y="123" width="120" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="367" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">required</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Primitive state</text>
+  <text x="235" y="185" text-anchor="middle" font-size="10.5" fill="currentColor">not applicable</text>
+  <rect x="307" y="165" width="120" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="367" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">topology + cull</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Attachment formats</text>
+  <text x="235" y="227" text-anchor="middle" font-size="10.5" fill="currentColor">not applicable</text>
+  <rect x="307" y="207" width="120" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="367" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">colour + depth</text>
+  <text x="24" y="269" font-size="11.5" font-weight="700" fill="currentColor">Bind group layout</text>
+  <rect x="175" y="249" width="120" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="235" y="269" text-anchor="middle" font-size="10.5" fill="var(--ink)">required</text>
+  <rect x="307" y="249" width="120" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="367" y="269" text-anchor="middle" font-size="10.5" fill="var(--ink)">required</text>
+  <text x="24" y="311" font-size="11.5" font-weight="700" fill="currentColor">Creation cost</text>
+  <rect x="175" y="291" width="120" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="235" y="311" text-anchor="middle" font-size="10.5" fill="var(--ink)">low</text>
+  <rect x="307" y="291" width="120" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="367" y="311" text-anchor="middle" font-size="10.5" fill="var(--ink)">high — compile + link</text>
+  <text x="24" y="350" font-size="10.5" fill="currentColor" opacity="0.78">One bind group layout serves both when the same buffer is bound twice.</text>
+</svg>
+<figcaption>The asymmetry is the practical point: a compute pipeline is cheap enough to create per layer, while a render pipeline carries the whole fixed-function raster state and should be built once during start-up and reused.</figcaption>
+</figure>
+
 ## Implementation walkthrough
+
+<figure>
+<svg viewBox="0 0 537 386" role="img" aria-labelledby="cvr-steps-t cvr-steps-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cvr-steps-t">The three decisions that make the hand-off zero-copy</title>
+  <desc id="cvr-steps-d">Three numbered steps flow downward. Step one reprojects coordinates in a compute pass at workgroup size 256, writing the coordinates in place, with a bounds guard on the tail of the dataset. Step two binds that same buffer as vertex input, which is only possible because the buffer was created with both STORAGE and VERTEX usage, so there is no copy and no readback. Step three records both passes into a single command encoder, compute first and render second, so WebGPU resolves the data dependency without an application barrier.</desc>
+  <defs>
+    <marker id="cvr-steps-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="537" height="386" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ZERO-COPY HAND-OFF · THREE DECISIONS</text>
+  <circle cx="36" cy="87" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="91" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="261" height="86" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="188" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Reproject in a compute pass</text>
+  <text x="188" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">@workgroup_size(256)</text>
+  <text x="188" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">writes the coordinates in place</text>
+  <text x="345" y="91" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">bounds guard on the tail</text>
+  <circle cx="36" cy="199" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="156" width="261" height="86" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="188" y="182" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Bind the same buffer as vertex input</text>
+  <text x="188" y="204" text-anchor="middle" font-size="10.5" fill="var(--ink)">STORAGE | VERTEX usage</text>
+  <text x="188" y="221" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">no copy, no readback</text>
+  <text x="345" y="203" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">usage flags are fixed at creation</text>
+  <line x1="188" y1="132" x2="188" y2="150" stroke="currentColor" stroke-width="2" marker-end="url(#cvr-steps-a)"/>
+  <circle cx="36" cy="311" r="12" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.6"/>
+  <text x="36" y="315" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="268" width="261" height="86" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="188" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Record both passes in one encoder</text>
+  <text x="188" y="316" text-anchor="middle" font-size="10.5" fill="var(--ink)">compute pass recorded first</text>
+  <text x="188" y="333" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">render pass recorded second</text>
+  <text x="345" y="315" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">ordering resolves the dependency</text>
+  <line x1="188" y1="244" x2="188" y2="262" stroke="currentColor" stroke-width="2" marker-end="url(#cvr-steps-a)"/>
+  <text x="24" y="374" font-size="10.5" fill="currentColor" opacity="0.78">Get the order wrong and nothing errors — the render pass simply draws last frame’s coordinates.</text>
+</svg>
+<figcaption>Each step constrains the next. The usage flags chosen in step two have to be declared when the buffer is created, before step one ever runs, which is why the layout of this hand-off is an allocation-time decision rather than a per-frame one.</figcaption>
+</figure>
 
 ### Step 1 — Reproject coordinates in a compute pass
 
@@ -192,6 +278,30 @@ Bind group reuse across the two passes eliminates redundant descriptor updates a
 
 ## Memory and performance implications
 
+## When the compute pass is the wrong answer
+
+The zero-copy hand-off is compelling enough that it is easy to route everything through a compute pass, and that is a mistake worth naming. A compute dispatch has fixed overhead — the pass begin and end, the bind group set, the pipeline switch — that is measured in tens of microseconds. For a layer of four hundred labels, that overhead is the entire cost of the work, and doing the transform on the CPU during the same tick the labels changed is both simpler and faster.
+
+The threshold is not a feature count so much as a ratio. Compute wins when the arithmetic per element is small but the element count is large, because the GPU is being paid for parallel width. It loses when the element count is small, when the work per element branches heavily on data (divergent lanes leave most of a wavefront idle), or when the result is needed on the CPU in the same frame — that last case pays for a readback, and a readback is a synchronisation point that costs more than the dispatch saved.
+
+Three concrete cases usually belong on the CPU. Label collision resolution, because it is inherently sequential and touches few elements. Picking a single feature under the cursor, because reading one result back costs a full round trip. And any transform whose output feeds a network request rather than the rasterizer, because the data has to come back across the bus regardless.
+
+## Bind group topology at scale
+
+The descriptor table above says both pipeline kinds need a bind group layout, which understates how much layout design matters once a map has a dozen layers. Bind groups are set per pass, and every `setBindGroup` call is CPU-side driver work; a frame that sets four groups per layer across twelve layers is doing forty-eight of them before a single triangle is drawn.
+
+The pattern that scales is to sort bindings by how often they change. Group 0 holds per-frame data — the view and projection matrices, the viewport size, the current time — and is set once per pass. Group 1 holds per-layer data: the layer's storage buffers, its style uniforms, its textures. Group 2, if it exists at all, holds per-draw data, and the goal is to have nothing in it, because a per-draw group defeats instancing.
+
+That grouping has a second benefit at the pipeline level. Two pipelines that share a group-0 layout can share the bind group object itself, so switching from the vector layer's pipeline to the raster layer's pipeline does not invalidate the frame uniforms. WebGPU is explicit that changing a pipeline invalidates bind groups whose layouts are not compatible, so designing group 0 to be identical across every pipeline in the application is what keeps that invalidation from happening.
+
+## Dispatch sizing and the tail
+
+`dispatchWorkgroups(Math.ceil(featureCount / 256))` is the right call and it has a consequence that shows up as corrupted geometry if it is ignored: the last workgroup is almost never full. With 1,000 features and a workgroup size of 256, four workgroups launch and 1,024 invocations run — twenty-four of them addressing indices past the end of the buffer.
+
+WGSL will not crash on that. An out-of-bounds read on a storage buffer returns zero and an out-of-bounds write is discarded, so the symptom is not an error but a cluster of features rendered at the origin — twenty-four points sitting at (0, 0) in the Gulf of Guinea, which is the classic sign of a missing tail guard. The fix is one line at the top of the kernel comparing the global invocation id against `arrayLength(&features)` and returning early, and it belongs in every spatial kernel by default.
+
+Sizing the dispatch also interacts with the adapter limit on workgroups per dimension. The default 65,535 combined with a workgroup size of 256 covers roughly 16.7 million elements in one dispatch; past that the dataset must be split into several dispatches, or the dispatch made two-dimensional so the count spreads across x and y. For continental point clouds this is a real ceiling rather than a theoretical one, and it is cheaper to design the chunking in from the start than to retrofit it when a dataset crosses the line.
+
 The `@workgroup_size` chosen in Step 1 dictates thread distribution across the dataset. For large vector and point-cloud data, partitioning into fixed chunks (256 or 512 invocations) maximizes occupancy while keeping any single dispatch short enough to avoid the watchdog timeouts that kill long-running kernels. Render pipelines then consume those partitioned buffers via indexed or instanced draws.
 
 Three quantities govern whether a frame fits:
@@ -213,9 +323,13 @@ Most compute/render boundary bugs surface as one of a small set of named errors.
 
 For cross-submission work — where a later command buffer must wait on results from an earlier one — the automatic intra-submission ordering does not apply; the CPU must await `queue.onSubmittedWorkDone()` before recording the dependent submission. The [WebGPU Specification](https://www.w3.org/TR/webgpu/) defines the precise execution-ordering guarantees, and the [MDN WebGPU Documentation](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API) gives worked examples of error scopes and device-lost handling.
 
+Finally, keep the two pipelines' shader modules in one WGSL file when they share structures. The compute kernel and the vertex shader both need the definition of the feature record, and duplicating that struct across two files is the same drift problem the host-side packer has — with the same silent failure mode, since a mismatched struct between two shaders produces a valid pipeline that reads the wrong bytes. One module with two entry points, `@compute fn transform` and `@vertex fn draw`, keeps the layout defined exactly once and lets `createShaderModule` be called a single time for both pipelines.
+
 ## In this section
 
 - [How to Configure WebGPU Adapter Limits for Large GeoJSON](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/webgpu-compute-vs-render-pipeline-fundamentals/how-to-configure-webgpu-adapter-limits-for-large-geojson/) — negotiating `requiredLimits`, clamping against physical ceilings, and chunking topology preprocessing so continental payloads clear `maxStorageBufferBindingSize` and `maxBufferSize`.
+
+One closing caveat on the shared buffer. A buffer created with `STORAGE | VERTEX` can be written by compute and read as vertex input, but it cannot be mapped for reading without also carrying `MAP_READ`, and `MAP_READ` may not be combined with most other usages. If a debugging session needs to inspect what the compute pass actually wrote, add a second, small buffer with `COPY_DST | MAP_READ` and copy a slice into it — do not widen the usage flags on the hot buffer, because the allocation may move to a slower memory tier for the rest of the session.
 
 ## Related
 

@@ -23,6 +23,7 @@ The work here assumes the foundations are already in place. It builds directly o
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="940" height="380" fill="var(--canvas,#fbf8f2)"/>
   <!-- lane labels -->
   <text x="16" y="93" font-size="12" font-weight="600" fill="currentColor">CPU</text>
   <text x="16" y="178" font-size="12" font-weight="600" fill="currentColor">GPU</text>
@@ -226,6 +227,49 @@ The performance implications trace straight back to the occupancy model. A `@wor
 
 ## Production Deployment
 
+<figure>
+<svg viewBox="0 0 573 430" role="img" aria-labelledby="pt-order-t pt-order-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="pt-order-t">The order to tune a spatial frame in</title>
+  <desc id="pt-order-d">Four ordered tuning stages. First measure, with timestamp queries around every pass, because a frame that is not attributed cannot be tuned. Second cut work, by culling to the viewport and compacting before the expensive passes, since the cheapest instruction is the one never issued. Third fix layout, by packing buffers so reads coalesce, because most spatial kernels are bandwidth-bound rather than arithmetic-bound. Only fourth tune the kernel itself, by adjusting workgroup size and register pressure, which is the smallest lever and the one most often reached for first.</desc>
+  <defs>
+    <marker id="pt-order-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="573" height="430" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">TUNING ORDER · BIGGEST LEVER FIRST</text>
+  <circle cx="36" cy="78" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="202" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="159" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Measure</text>
+  <text x="159" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">timestamp queries per pass</text>
+  <text x="286" y="82" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">an unattributed frame cannot be tuned</text>
+  <circle cx="36" cy="174" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="139" width="202" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="159" y="165" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Cut work</text>
+  <text x="159" y="187" text-anchor="middle" font-size="10.5" fill="var(--ink)">cull, then compact</text>
+  <text x="286" y="178" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">the cheapest instruction is not issued</text>
+  <line x1="159" y1="115" x2="159" y2="133" stroke="currentColor" stroke-width="2" marker-end="url(#pt-order-a)"/>
+  <circle cx="36" cy="268" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="272" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="234" width="202" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="159" y="260" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Fix layout</text>
+  <text x="159" y="282" text-anchor="middle" font-size="10.5" fill="var(--ink)">coalesced reads, tight strides</text>
+  <text x="286" y="272" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">most kernels are bandwidth-bound</text>
+  <line x1="159" y1="210" x2="159" y2="228" stroke="currentColor" stroke-width="2" marker-end="url(#pt-order-a)"/>
+  <circle cx="36" cy="364" r="12" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.6"/>
+  <text x="36" y="368" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">4</text>
+  <rect x="58" y="329" width="202" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="159" y="355" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Tune the kernel</text>
+  <text x="159" y="377" text-anchor="middle" font-size="10.5" fill="var(--ink)">workgroup size, register pressure</text>
+  <text x="286" y="368" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">the smallest lever, tried first too often</text>
+  <line x1="159" y1="305" x2="159" y2="323" stroke="currentColor" stroke-width="2" marker-end="url(#pt-order-a)"/>
+  <text x="24" y="418" font-size="10.5" fill="currentColor" opacity="0.78">Re-measure between every step — a layout change can move the optimum workgroup size a whole class.</text>
+</svg>
+<figcaption>The order is the advice. Almost every disappointing tuning session is one that started at step four, where the available gain is a few percent, instead of step two, where it is frequently a factor.</figcaption>
+</figure>
+
 A tuned deployment defends explicit numbers, not vibes. The table below is the working budget a continental spatial pipeline is measured against each frame; every row names the lever that recovers it when a metric drifts into the red, and each lever is the subject of one of the sections above.
 
 | Constraint | Target | Lever when breached |
@@ -255,6 +299,7 @@ Reading the budget alone does not tell you which lever to pull, because a frame 
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="480" fill="var(--canvas,#fbf8f2)"/>
   <!-- A: profile -->
   <rect x="330" y="24" width="240" height="46" rx="8" fill="var(--teal,#156a73)" fill-opacity="0.12" stroke="var(--teal,#156a73)" stroke-width="2"/>
   <text x="450" y="45" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">Profile the frame</text>
@@ -300,15 +345,36 @@ Reading the budget alone does not tell you which lever to pull, because a frame 
 
 Two deployment hazards sit outside the per-frame loop but govern whether it stays stable. First, the queue must not accumulate more command buffers than the GPU can retire; gating submission on `onSubmittedWorkDone` rather than firing unconditionally each animation frame keeps latency and VRAM from inflating under a heavy backend stream. Second, an oversized compute dispatch can trip a driver's timeout-detection watchdog and lose the device outright, so per-dispatch work is capped to stay inside the watchdog window and the manager holds an idempotent rebuild path. Both discipline the same thing the budget table does: keeping the pipeline inside limits it has measured rather than ones it hopes are true. For deployments that still need a non-WebGPU path on unsupported adapters, the routing and parity questions are quantified in [WebGPU versus WebGL2 for spatial workloads](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/webgpu-vs-webgl2-for-spatial-workloads/).
 
+## Reading a frame before changing anything
+
+The tuning order above starts with measurement, and it is worth being specific about what a first measurement should establish, because the temptation is to collect everything and act on none of it.
+
+Three numbers are enough to place a frame. The first is wall-clock frame time, from `requestAnimationFrame` deltas, which is what the user experiences. The second is the sum of the GPU pass durations from timestamp queries, which is what the GPU actually did. The third is the difference between them, which is CPU encoding, queue wait, browser compositing and everything else that is not a pass.
+
+That third number is the one most profiles never compute, and it decides which half of the problem you have. A frame taking 22 milliseconds with 18 milliseconds of GPU passes is a GPU problem and the pass breakdown will point at it. The same 22 millisecond frame with 4 milliseconds of GPU passes is a CPU problem, and no amount of shader tuning will touch it — the work is in encoding, in JavaScript, or in waiting for a submission that was queued behind something else.
+
+Only once the frame is placed on that axis is a per-pass breakdown worth reading. In the GPU-bound case it names the pass; in the CPU-bound case the interesting profile is a JavaScript one, and the usual causes are per-frame allocation, a bind group being rebuilt every frame, or state being written through a framework's reactivity system rather than into a plain buffer.
+
+## Three numbers worth keeping on screen
+
+For day-to-day work, a small always-on overlay beats an occasional profiling session. Three counters cover most of it: frame time as a rolling 95th percentile rather than a mean, resident VRAM in mebibytes against its budget, and submissions in flight.
+
+The percentile matters because the mean hides the frames that users notice — a map that renders at a steady 12 milliseconds with one 40 millisecond frame every second feels broken, and its mean looks excellent. Resident VRAM against budget catches the slow leak that a single session never reveals. And submissions in flight catches the latency problem that no timing number shows at all: a pipeline running three frames ahead paints smoothly while responding to input late, and the counter is the only place that is visible.
+
+None of the three costs anything meaningful to collect, and all three can stay in a production build behind a query-string flag, which turns a user report of "it feels slow sometimes" into three numbers from the machine where it happened.
+
 ## Where to Go Next
 
-This area is organized around five measurement and tuning surfaces. Each page below is a self-contained walkthrough with runnable code and its own diagnostics:
+This area is organized around six measurement and tuning surfaces. Each page below is a self-contained walkthrough with runnable code and its own diagnostics:
 
 - [Frame Profiling with Timestamp Queries](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/frame-profiling-with-timestamp-queries/) — instrument every pass boundary, resolve the query set without stalling, and turn 64-bit ticks into a stable per-pass millisecond trace.
 - [VRAM Budget Management Across Tile Zoom Levels](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/vram-budget-management-across-tile-zoom-levels/) — model per-zoom footprint, enforce a byte budget, and evict least-recently-used tile buffers before the driver starts paging.
 - [Workgroup Occupancy Optimization for Spatial Kernels](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/workgroup-occupancy-optimization-for-spatial-kernels/) — read the occupancy model, right-size workgroups, and keep register pressure below the point where resident workgroups drop.
 - [WebGPU vs WebGL2 for Spatial Workloads](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/webgpu-vs-webgl2-for-spatial-workloads/) — benchmark the two backends on point rendering and compute so the fallback decision rests on measured numbers, not assumptions.
 - [Compute Shader vs CPU Spatial Indexing](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/compute-shader-vs-cpu-spatial-indexing/) — decide when offloading R-tree and range queries to the GPU actually wins, and when the CPU index is the faster answer.
+- [Debugging and Validation for Spatial GPU Pipelines](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/debugging-and-validation-for-spatial-gpu-pipelines/) — error scopes, object labels and sentinel values, for the failures that render rather than raise.
+
+One habit ties the whole section together: write the budget down before measuring against it. A frame time, a VRAM ceiling and a per-pass allowance, agreed once and checked in alongside the code, turn every later measurement into a pass or a fail rather than a number somebody has to interpret. Without them, tuning has no stopping condition, and the usual outcome is a week spent making the fastest pass slightly faster.
 
 ## Conclusion
 

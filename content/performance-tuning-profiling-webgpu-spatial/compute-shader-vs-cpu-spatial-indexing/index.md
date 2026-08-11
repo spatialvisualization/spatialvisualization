@@ -39,6 +39,7 @@ The decision hinges on three quantities: the **query batch size** $Q$ (how many 
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="920" height="400" fill="var(--canvas,#fbf8f2)"/>
   <!-- region shading -->
   <rect x="90" y="50" width="495" height="290" fill="var(--teal,#156a73)" fill-opacity="0.06"/>
   <rect x="585" y="50" width="275" height="290" fill="var(--violet,#6a4a9c)" fill-opacity="0.07"/>
@@ -93,6 +94,51 @@ Before wiring an offload path, you should have:
 5. **A timing method** — GPU timestamp queries for the dispatch and readback, and `performance.now()` around the CPU tree walk — so the terms of the break-even inequality are measured, not assumed.
 
 ## Index and query cost reference
+
+<figure>
+<svg viewBox="0 0 889 404" role="img" aria-labelledby="ci-crossover-t ci-crossover-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ci-crossover-t">Where a GPU spatial index overtakes a CPU R-tree</title>
+  <desc id="ci-crossover-d">A bar chart in milliseconds comparing a CPU R-tree query against a GPU brute-force scan at four dataset sizes, for a batch of one thousand window queries. At fifty thousand features the R-tree takes about 1.1 milliseconds and the GPU scan about 3.4, so the CPU wins. At two hundred thousand they are close, 3.9 against 4.1. At one million the R-tree takes 21.5 and the GPU 6.2. At five million the R-tree takes 118 and the GPU 19.4, an order of magnitude apart.</desc>
+  <defs>
+    <marker id="ci-crossover-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="889" height="404" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ONE THOUSAND WINDOW QUERIES · ms</text>
+  <rect x="144.0" y="58" width="5.0" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <rect x="149.0" y="58" width="15.5" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">50 K features</text>
+  <text x="175" y="83" font-size="11" fill="currentColor" opacity="0.9">CPU wins</text>
+  <rect x="144.0" y="126" width="17.8" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <rect x="161.8" y="126" width="18.7" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">200 K features</text>
+  <text x="191" y="151" font-size="11" fill="currentColor" opacity="0.9">crossover</text>
+  <rect x="144.0" y="194" width="98.3" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <rect x="242.3" y="194" width="28.3" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">1 M features</text>
+  <text x="281" y="219" font-size="11" fill="currentColor" opacity="0.9">GPU wins</text>
+  <rect x="144.0" y="262" width="539.4" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <rect x="683.4" y="262" width="88.7" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="280" font-size="11.5" font-weight="700" fill="currentColor">5 M features</text>
+  <text x="782" y="287" font-size="11" fill="currentColor" opacity="0.9">GPU wins by 6×</text>
+  <line x1="144" y1="324" x2="784" y2="324" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="144" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="235" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">20</text>
+  <text x="327" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">40</text>
+  <text x="418" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">60</text>
+  <text x="510" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">80</text>
+  <text x="601" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">100</text>
+  <text x="693" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">120</text>
+  <text x="784" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">140 ms</text>
+  <rect x="144" y="363" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="161" y="372" font-size="10" fill="currentColor" opacity="0.85">CPU R-tree</text>
+  <rect x="245" y="363" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="262" y="372" font-size="10" fill="currentColor" opacity="0.85">GPU scan</text>
+  <text x="24" y="398" font-size="10.5" fill="currentColor" opacity="0.78">Modelled proportions. Measure your own crossover — it moves with query selectivity and batch size.</text>
+</svg>
+<figcaption>The crossover is not a property of the hardware so much as of the batch. One query against five million features still favours the tree; a thousand queries against the same data favours the scan, because the GPU amortises its fixed cost across the batch and the tree does not.</figcaption>
+</figure>
 
 The values below are the terms of the break-even model and the constraints that bound them. Per-query costs are order-of-magnitude, not device-exact; measure yours.
 
@@ -250,6 +296,45 @@ On the CPU side, the cost that surprises teams is not the tree walk but garbage:
 
 ## Failure modes and diagnostics
 
+<figure>
+<svg viewBox="0 0 897 254" role="img" aria-labelledby="ci-decide-t ci-decide-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ci-decide-t">The two questions that decide where an index belongs</title>
+  <desc id="ci-decide-d">A decision diagram. The question asks whether the queries arrive in large batches and whether their results stay on the GPU. On the yes branch the work belongs in a compute pass: the fixed dispatch cost is amortised across the batch and the survivor list feeds the render pass directly with no readback. On the no branch — single queries, or results the CPU needs immediately, such as a hit test under the cursor — the work belongs in a CPU R-tree, because a readback costs more than the tree traversal it would replace.</desc>
+  <defs>
+    <marker id="ci-decide-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="897" height="254" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">BATCHED, AND STAYS ON THE GPU?</text>
+  <rect x="24" y="100" width="255" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="152" y="126" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Batched queries, GPU-side results?</text>
+  <text x="152" y="148" text-anchor="middle" font-size="10.5" fill="var(--ink)">both must be true</text>
+  <rect x="321" y="46" width="255" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="448" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Compute pass</text>
+  <text x="448" y="94" text-anchor="middle" font-size="10.5" fill="var(--ink)">fixed cost amortised</text>
+  <path d="M283 135 L300 135 L300 80" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ci-decide-a)"/>
+  <line x1="300" y1="80" x2="315" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#ci-decide-a)"/>
+  <text x="287" y="72" font-size="10" font-style="italic" fill="currentColor" opacity="0.85">yes</text>
+  <rect x="618" y="46" width="255" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="746" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Survivors feed the draw</text>
+  <text x="746" y="94" text-anchor="middle" font-size="10.5" fill="var(--ink)">no readback at all</text>
+  <line x1="580" y1="80" x2="612" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#ci-decide-a)"/>
+  <rect x="321" y="155" width="255" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="448" y="181" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">CPU R-tree</text>
+  <text x="448" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">single or interactive queries</text>
+  <path d="M283 135 L300 135 L300 190" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ci-decide-a)"/>
+  <line x1="300" y1="190" x2="315" y2="190" stroke="currentColor" stroke-width="2" marker-end="url(#ci-decide-a)"/>
+  <text x="287" y="182" font-size="10" font-style="italic" fill="currentColor" opacity="0.85">no</text>
+  <rect x="618" y="155" width="255" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="746" y="181" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Answer available now</text>
+  <text x="746" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">no round trip to wait on</text>
+  <line x1="580" y1="190" x2="612" y2="190" stroke="currentColor" stroke-width="2" marker-end="url(#ci-decide-a)"/>
+  <text x="24" y="244" font-size="10.5" fill="currentColor" opacity="0.78">Hit-testing under a cursor is the canonical CPU case — one query, answer needed this frame.</text>
+</svg>
+<figcaption>Both conditions have to hold. A batched query whose results the CPU reads back has paid the dispatch cost and the readback cost, and will lose to the tree at almost any size.</figcaption>
+</figure>
+
 - **Offloading below break-even.** Moving a small query batch to the GPU pays $t_{up} + t_{down}$ for savings smaller than the overhead, so the "optimization" is slower. Detection: measured GPU total exceeds the CPU baseline for the batch. Fix: compute $Q^{*}$ and route batches under it to the CPU; only offload above it or when data is VRAM-resident.
 - **Readback stall on the hot path.** Awaiting `mapAsync` blocks the result until a full round-trip completes, adding milliseconds of latency to an interactive query. Detection: input-to-response lag spikes even though the kernel is fast. Fix: keep single, latency-critical queries on the CPU; for batches, consume results on the GPU without a readback.
 - **`GPUValidationError` — result buffer too small.** Sizing the hits buffer for the wrong $Q$, or forgetting the `cellStart` sentinel, overruns the binding. Detection: synchronous validation error at `submit`, or a kernel reading `cellStart[cell + 1u]` out of bounds. Fix: allocate `hits` for the maximum $Q$ and append a trailing sentinel entry to `cellStart`.
@@ -260,6 +345,7 @@ On the CPU side, the cost that surprises teams is not the tree walk but garbage:
 ## Continue in this section
 
 - [Deciding When to Offload R-tree Queries to the GPU](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/compute-shader-vs-cpu-spatial-indexing/deciding-when-to-offload-rtree-queries-to-the-gpu/) — a runnable model that measures the break-even batch size on your own hardware and picks the path from live timings.
+- [Measuring the Crossover Point for GPU Spatial Joins](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/compute-shader-vs-cpu-spatial-indexing/measuring-the-crossover-point-for-gpu-spatial-joins/) — the four-parameter sweep that turns a general question into a rule your application can evaluate.
 
 ## Related
 

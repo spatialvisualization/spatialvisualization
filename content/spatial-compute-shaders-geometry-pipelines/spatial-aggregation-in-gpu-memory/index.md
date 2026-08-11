@@ -22,6 +22,7 @@ This is one stage of [Spatial Compute Shaders & Geometry Pipelines](https://www.
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="940" height="360" fill="var(--canvas,#fbf8f2)"/>
   <!-- VRAM container -->
   <rect x="10" y="46" width="918" height="254" rx="12" fill="currentColor" fill-opacity="0.03" stroke="currentColor" stroke-opacity="0.28" stroke-dasharray="5 4"/>
   <text x="470" y="64" text-anchor="middle" font-size="12" letter-spacing="1.4" fill="currentColor" opacity="0.6">GPU VRAM · TWO COMPUTE PASSES · NO CPU ROUND-TRIP</text>
@@ -125,6 +126,48 @@ The fields and rules below govern every aggregation buffer. Atomic counters and 
 These tables scroll horizontally on narrow viewports. For authoritative wording on storage access and atomic ordering, consult the [W3C WebGPU specification](https://www.w3.org/TR/webgpu/) and the [WGSL specification](https://www.w3.org/TR/WGSL/).
 
 ## Implementation walkthrough
+
+<figure>
+<svg viewBox="0 0 851 268" role="img" aria-labelledby="ag-priv-t ag-priv-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ag-priv-t">Global atomics versus workgroup-private histograms</title>
+  <desc id="ag-priv-d">Two lanes compare two ways of accumulating a density histogram. In the global arrangement every invocation calls atomicAdd directly on the shared output bins, so all 256 lanes in a workgroup contend for the same few addresses and the hardware serialises them. In the privatized arrangement each workgroup first accumulates into its own copy of the bins in fast workgroup memory, synchronises once at a barrier, and then performs one atomicAdd per bin into the global output — turning hundreds of contended atomics into a handful.</desc>
+  <defs>
+    <marker id="ag-priv-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="851" height="268" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">HISTOGRAM ACCUMULATION · TWO STRATEGIES</text>
+  <rect x="24" y="38" width="803" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="84" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Global atomics</text>
+  <rect x="24" y="137" width="803" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="184" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Privatized</text>
+  <rect x="135" y="46" width="208" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="239" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">256 lanes read points</text>
+  <text x="239" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">one point per invocation</text>
+  <rect x="377" y="46" width="208" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="481" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">atomicAdd on global bins</text>
+  <text x="481" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">heavy address contention</text>
+  <rect x="619" y="46" width="208" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="723" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Hardware serialises</text>
+  <text x="723" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">throughput collapses on hot bins</text>
+  <rect x="135" y="145" width="208" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="239" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">256 lanes read points</text>
+  <text x="239" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">one point per invocation</text>
+  <rect x="377" y="145" width="208" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="481" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">atomicAdd on workgroup bins</text>
+  <text x="481" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">var&lt;workgroup&gt; · fast memory</text>
+  <rect x="619" y="145" width="208" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="723" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">One merge per bin</text>
+  <text x="723" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">after workgroupBarrier()</text>
+  <line x1="347" y1="80" x2="371" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#ag-priv-a)"/>
+  <line x1="589" y1="80" x2="613" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#ag-priv-a)"/>
+  <line x1="347" y1="180" x2="371" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#ag-priv-a)"/>
+  <line x1="589" y1="180" x2="613" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#ag-priv-a)"/>
+  <text x="24" y="260" font-size="10.5" fill="currentColor" opacity="0.8">Workgroup storage is limited (16 KiB is a common floor), which caps how many bins a workgroup can privatize.</text>
+</svg>
+<figcaption>Privatization does not remove the atomics, it moves them. The contended ones run against workgroup memory, which is fast and local, and only the merge touches global memory — once per bin per workgroup rather than once per point.</figcaption>
+</figure>
 
 The pipeline is two passes over one shared grid buffer: pass one scatters points into per-cell accumulators with atomics; pass two reads the raw grid, normalizes it, and applies kernel smoothing into the output the renderer samples. Everything stays resident in VRAM.
 
@@ -334,6 +377,48 @@ Recording both passes into one command encoder lets the driver schedule the scat
 
 ## Memory and performance implications
 
+<figure>
+<svg viewBox="0 0 871 404" role="img" aria-labelledby="ag-bins-t ag-bins-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ag-bins-t">What privatization does to a skewed histogram</title>
+  <desc id="ag-bins-d">A bar chart in microseconds for accumulating four million points into a 256-bin density grid, under two distributions. With a uniform distribution, global atomics take about 620 microseconds and the privatized version about 240. With a skewed distribution where a third of the points fall into one bin, global atomics take about 3100 microseconds because that bin serialises, while the privatized version takes about 300 — nearly unchanged, because the contention is absorbed inside each workgroup.</desc>
+  <defs>
+    <marker id="ag-bins-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="871" height="404" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">FOUR MILLION POINTS · 256 BINS · µs</text>
+  <rect x="141.0" y="58" width="124.0" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Uniform</text>
+  <text x="24" y="92" font-size="11.5" font-weight="700" fill="currentColor">global atomics</text>
+  <text x="275" y="83" font-size="11" fill="currentColor" opacity="0.9">620 µs</text>
+  <rect x="141.0" y="126" width="48.0" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Uniform</text>
+  <text x="24" y="160" font-size="11.5" font-weight="700" fill="currentColor">privatized</text>
+  <text x="199" y="151" font-size="11" fill="currentColor" opacity="0.9">240 µs</text>
+  <rect x="141.0" y="194" width="620.0" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Skewed</text>
+  <text x="24" y="228" font-size="11.5" font-weight="700" fill="currentColor">global atomics</text>
+  <text x="771" y="219" font-size="11" fill="currentColor" opacity="0.9">3100 µs</text>
+  <rect x="141.0" y="262" width="60.0" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="280" font-size="11.5" font-weight="700" fill="currentColor">Skewed</text>
+  <text x="24" y="296" font-size="11.5" font-weight="700" fill="currentColor">privatized</text>
+  <text x="211" y="287" font-size="11" fill="currentColor" opacity="0.9">300 µs</text>
+  <line x1="141" y1="324" x2="781" y2="324" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="141" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="301" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">800</text>
+  <text x="461" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">1600</text>
+  <text x="621" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">2400</text>
+  <text x="781" y="342" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">3200 µs</text>
+  <rect x="141" y="363" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="158" y="372" font-size="10" fill="currentColor" opacity="0.85">global atomics</text>
+  <rect x="257" y="363" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="274" y="372" font-size="10" fill="currentColor" opacity="0.85">workgroup-private</text>
+  <text x="24" y="398" font-size="10.5" fill="currentColor" opacity="0.78">Modelled proportions. The ratio matters, not the absolute numbers, and the skew ratio is what drives it.</text>
+</svg>
+<figcaption>Uniform data hides the problem. Real geographic data is never uniform — population, traffic and sensor readings all pile into a few cells — so the skewed row is the one that predicts production behaviour, and it is where privatization stops being an optimisation and becomes a requirement.</figcaption>
+</figure>
+
 A `vec2<f32>` position costs 8 bytes per point: 80 MiB at ten million points, before the optional 4-byte weight. The grid is independent of point count — a 1024×1024 `u32` grid is 4 MiB, a 4096×4096 grid is 64 MiB — so VRAM scales with resolution, not data volume, which is what makes GPU aggregation cheap on the output side even for huge inputs. Budget a second grid of equal size for the smoothed output and, for centroids, three accumulator buffers of `cellCount` entries each.
 
 The dominant cost is atomic contention, not arithmetic. With $N$ points over a grid of $C$ cells, the expected points per cell is $N/C$; when a few hot cells absorb a disproportionate share — a dense city centre against a sparse rural extent — those cells serialize and dictate the pass time. The workgroup-local scratch of Step 3 is the lever: it converts $k$ contended global atomics on a hot cell into $k$ local atomics plus one global flush, and the gain grows with the skew of the distribution. `@workgroup_size(256)` is the portable default for the scatter pass; the `16×16` two-dimensional shape fits the grid passes. Picking the size that actually maximizes occupancy for your survival ratio and device class is the subject of the dispatch-tuning work in [optimization flags for compute dispatches](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/optimization-flags-for-compute-dispatches/).
@@ -354,6 +439,7 @@ Transfer cost is the other half. Uploading 80 MiB of points with `writeBuffer` i
 
 - [Reducing GPU Memory Fragmentation During Spatial Aggregation](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/spatial-aggregation-in-gpu-memory/reducing-gpu-memory-fragmentation-during-spatial-aggregation/) — ring buffers, compaction passes, and `GPUBuffer` lifetime management that keep VRAM predictable as grids resize across zoom levels.
 - [Parallel Histogram Binning for GPU Heatmaps](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/spatial-aggregation-in-gpu-memory/parallel-histogram-binning-for-gpu-heatmaps/) — privatized workgroup-local bins flushed to a global histogram, cutting atomic contention on dense heatmap cells.
+- [Computing Kernel Density Estimates on the GPU](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/spatial-aggregation-in-gpu-memory/computing-kernel-density-estimates-on-the-gpu/) — a separable blur over a binned grid, and whether the bandwidth is measured in pixels or in metres.
 
 ## Related
 

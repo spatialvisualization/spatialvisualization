@@ -21,6 +21,7 @@ deck.gl's WebGPU backend replaces WebGL's implicit, globally managed state machi
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="470" fill="var(--canvas,#fbf8f2)"/>
   <!-- sources -->
   <rect x="40" y="34" width="330" height="86" rx="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
   <text x="205" y="64" text-anchor="middle" font-size="14" font-weight="700" fill="var(--violet)">deck.gl LayerManager · control plane</text>
@@ -108,6 +109,51 @@ The integration surface spans deck.gl's adapter hooks and the native WebGPU desc
 | WGSL alignment | `vec3<f32>` | Aligns to 16 bytes — pad trailing scalars to avoid stride drift |
 
 ## Implementation Walkthrough
+
+<figure>
+<svg viewBox="0 0 637 498" role="img" aria-labelledby="dg-lifecycle-t dg-lifecycle-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="dg-lifecycle-t">Mapping a custom layer’s lifecycle onto GPU resources</title>
+  <desc id="dg-lifecycle-d">Four lifecycle hooks map onto four resource actions. initializeState creates the pipelines, bind group layouts and any buffer whose size does not depend on the data, and it runs once per layer instance. updateState reacts to changed props: a changed data prop reallocates and rewrites the vertex buffers, while a changed style prop only writes a uniform. draw records the render pass and issues the draw call, and must allocate nothing. finalizeState destroys every buffer and texture the layer created, and is the only place that does.</desc>
+  <defs>
+    <marker id="dg-lifecycle-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="637" height="498" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">CUSTOM LAYER LIFECYCLE · WHAT BELONGS WHERE</text>
+  <circle cx="36" cy="87" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="91" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="191" height="86" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="154" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">initializeState</text>
+  <text x="154" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">pipelines and layouts</text>
+  <text x="154" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">size-independent buffers</text>
+  <text x="275" y="91" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">once per layer instance</text>
+  <circle cx="36" cy="199" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="156" width="191" height="86" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="154" y="182" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">updateState</text>
+  <text x="154" y="204" text-anchor="middle" font-size="10.5" fill="var(--ink)">data prop → rewrite buffers</text>
+  <text x="154" y="221" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">style prop → write a uniform</text>
+  <text x="275" y="203" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">branch on which prop changed</text>
+  <line x1="153" y1="132" x2="153" y2="150" stroke="currentColor" stroke-width="2" marker-end="url(#dg-lifecycle-a)"/>
+  <circle cx="36" cy="311" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="315" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="268" width="191" height="86" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="154" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">draw</text>
+  <text x="154" y="316" text-anchor="middle" font-size="10.5" fill="var(--ink)">record the pass, issue the draw</text>
+  <text x="275" y="315" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">allocates nothing, ever</text>
+  <line x1="153" y1="244" x2="153" y2="262" stroke="currentColor" stroke-width="2" marker-end="url(#dg-lifecycle-a)"/>
+  <circle cx="36" cy="423" r="12" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.6"/>
+  <text x="36" y="427" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">4</text>
+  <rect x="58" y="380" width="191" height="86" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="154" y="406" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">finalizeState</text>
+  <text x="154" y="428" text-anchor="middle" font-size="10.5" fill="var(--ink)">destroy every owned resource</text>
+  <text x="275" y="427" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">the only place that destroys</text>
+  <line x1="153" y1="356" x2="153" y2="374" stroke="currentColor" stroke-width="2" marker-end="url(#dg-lifecycle-a)"/>
+  <text x="24" y="486" font-size="10.5" fill="currentColor" opacity="0.78">Branching in updateState on which prop actually changed is the difference between a uniform write and a full reupload.</text>
+</svg>
+<figcaption>Allocating inside <code>draw</code> is the mistake that makes an integration feel slow for reasons that do not show up in a profiler as a single hot function — it shows up as steadily rising memory and a garbage-collection stutter every few seconds.</figcaption>
+</figure>
 
 The integration decomposes into five ordered steps: acquire the native device from deck.gl, map attributes onto explicit buffers, run a compute preprocessing pass, orchestrate the render pass, and register the result with the `LayerManager`.
 
@@ -270,6 +316,47 @@ const bindGroupLayout = device.createBindGroupLayout({
 
 ## Memory and Performance Implications
 
+<figure>
+<svg viewBox="0 0 908 336" role="img" aria-labelledby="dg-perf-t dg-perf-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="dg-perf-t">Cost of a prop change, by what the layer does about it</title>
+  <desc id="dg-perf-d">A bar chart in milliseconds for one prop change on a layer holding 800000 features. Rewriting every vertex buffer costs about 14.2 milliseconds, which overruns the frame budget on its own. Rewriting only the attribute that changed costs about 2.6 milliseconds. Writing a single uniform, which is what a style-only change needs, costs about 0.05 milliseconds. A dashed marker sits at the 16.6 millisecond frame budget.</desc>
+  <defs>
+    <marker id="dg-perf-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="908" height="336" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ONE PROP CHANGE · 800 K FEATURES · ms</text>
+  <line x1="768" y1="40" x2="768" y2="248" stroke="var(--coral)" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text x="768" y="32" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.85">frame budget</text>
+  <rect x="178.0" y="58" width="504.9" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Rewrite all buffers</text>
+  <text x="693" y="83" font-size="11" fill="currentColor" opacity="0.9">14.2 ms</text>
+  <rect x="178.0" y="126" width="92.4" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Rewrite one attribute</text>
+  <text x="280" y="151" font-size="11" fill="currentColor" opacity="0.9">2.6 ms</text>
+  <rect x="178.0" y="194" width="1.8" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Write one uniform</text>
+  <text x="190" y="219" font-size="11" fill="currentColor" opacity="0.9">0.05 ms</text>
+  <line x1="178" y1="256" x2="818" y2="256" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="178" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="285" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">3</text>
+  <text x="391" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">6</text>
+  <text x="498" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">9</text>
+  <text x="605" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">12</text>
+  <text x="711" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">15</text>
+  <text x="818" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">18 ms</text>
+  <rect x="178" y="295" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="195" y="304" font-size="10" fill="currentColor" opacity="0.85">full reupload</text>
+  <rect x="283" y="295" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="300" y="304" font-size="10" fill="currentColor" opacity="0.85">partial reupload</text>
+  <rect x="404" y="295" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="421" y="304" font-size="10" fill="currentColor" opacity="0.85">uniform write</text>
+  <text x="24" y="330" font-size="10.5" fill="currentColor" opacity="0.78">Modelled proportions on a mid-range discrete GPU; the ratios hold far more widely than the absolute values.</text>
+</svg>
+<figcaption>Three orders of magnitude separate the top and bottom rows, and the only thing that decides which one runs is how carefully <code>updateState</code> inspects the changed props. That inspection is the highest-leverage code in the whole integration.</figcaption>
+</figure>
+
 The dominant cost in a custom spatial layer is not shader arithmetic — it is buffer residency and CPU/GPU transfer. A 10M-feature point layer stored as `vec3<f32>` positions plus a `f32` attribute and a `vec4<f32>` compute output occupies roughly 120 MB + 40 MB + 160 MB = 320 MB of VRAM. That alone clears the default 128 MiB single-binding limit, which is why the layer must either tile the dataset across zoom levels or negotiate raised limits at adapter time.
 
 - **Allocate once, patch on delta.** Persistent buffers patched with `queue.writeBuffer` cost a single bus transfer for the changed range; recreating them every frame stalls on allocation and triggers GC pressure on the JS side. State should flow through `useRef`-style references that write buffers directly rather than through React state that re-renders the component.
@@ -309,12 +396,22 @@ def ingest_frame_timings(payload: bytes) -> dict:
     }
 ```
 
+## Attribute updates without a full reupload
+
+The layer lifecycle above rewards precision in `updateState`, and the mechanism that makes precision pay is partial buffer writes. `queue.writeBuffer` accepts a destination offset and a source byte range, so a change that affects a contiguous run of features — a selection highlight applied to a filtered subset, a colour ramp recomputed for one attribute — can be written as a single range update rather than a whole-buffer replacement.
+
+Making that possible is a data-layout decision taken much earlier. If colour is interleaved with position in one vertex record, a colour-only change touches every record and there is no contiguous range to write. If colour lives in its own buffer, the same change is one write to one buffer, and the position data is never touched. This is the practical argument for structure-of-arrays in a framework integration specifically: it is not primarily about GPU read patterns, it is about which updates can be expressed as a range.
+
+The corresponding trap is over-splitting. A layer with nine separate attribute buffers has nine bind group entries, nine potential writes per update, and a bind group that has to be recreated whenever any of them is reallocated. Three or four buffers grouped by update frequency — geometry that rarely changes, per-feature styling that changes with the filter, per-frame values in a uniform — is the shape that stays maintainable.
+
 ## Deeper Implementation References
 
 This topic continues into focused implementation guides:
 
 - **[Binding WebGPU render passes to deck.gl custom layers](https://www.spatialvisualization.org/framework-integration-backend-synchronization/deckgl-layer-integration-with-webgpu/binding-webgpu-render-passes-to-deckgl-custom-layers/)** — the exact bind-group workflow, multi-pass occlusion, and depth-aware rasterization for production layers.
 - **[Indirect draw calls for deck.gl instanced layers](https://www.spatialvisualization.org/framework-integration-backend-synchronization/deckgl-layer-integration-with-webgpu/indirect-draw-calls-for-deckgl-instanced-layers/)** — populate an indirect args buffer from a compute pass so instance counts change without re-uploading attributes every frame.
+
+One version-compatibility note worth carrying into any upgrade: the custom layer surface is the part of the library most likely to change between major versions, because it is where internal rendering details are necessarily exposed. Pin the version, keep the integration behind a thin adapter of your own, and read the migration notes for the layer lifecycle specifically — a rename in a lifecycle hook is a silent no-op rather than a build error, and the symptom is a layer that renders once and never updates again.
 
 ## Related
 

@@ -22,6 +22,7 @@ The governing principle throughout: **React is the control plane, the GPU contex
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="920" height="470" fill="var(--canvas,#fbf8f2)"/>
   <!-- control-plane panel -->
   <rect x="16" y="40" width="290" height="300" rx="12" fill="none" stroke="var(--violet)" stroke-width="2" stroke-dasharray="5 4"/>
   <text x="161" y="64" text-anchor="middle" font-size="14" font-weight="700" fill="var(--violet)">React — control plane</text>
@@ -85,6 +86,45 @@ Before applying these patterns, you should be comfortable with:
 6. **Data assumptions** — spatial state is expressible as flat typed arrays (`Float32Array`, `Uint32Array`). Nested object graphs must be serialized to these before they touch a buffer.
 
 ## State Update Channels: API Reference
+
+<figure>
+<svg viewBox="0 0 493 276" role="img" aria-labelledby="rx-channels-t rx-channels-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="rx-channels-t">Which update channel each kind of state change belongs in</title>
+  <desc id="rx-channels-d">A table routing four kinds of state change to the right update channel and naming the cost of getting it wrong. A camera change every frame belongs in a ref plus a uniform write, never in component state, because setState per frame re-renders the tree sixty times a second. A layer visibility toggle belongs in component state and costs a bind group swap. A data replacement belongs in an effect keyed on the data identity and costs a buffer reallocation. A style tweak belongs in a uniform write with no React involvement at all.</desc>
+  <defs>
+    <marker id="rx-channels-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="493" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">STATE CHANGE · CHANNEL · COST</text>
+  <text x="233" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Channel</text>
+  <text x="377" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Cost when done right</text>
+  <line x1="24" y1="70" x2="449" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Camera, per frame</text>
+  <rect x="167" y="81" width="132" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="233" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">ref + uniform write</text>
+  <rect x="311" y="81" width="132" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="377" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">one 64-byte write</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Layer visibility</text>
+  <rect x="167" y="123" width="132" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="233" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">component state</text>
+  <rect x="311" y="123" width="132" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="377" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">a bind group swap</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Data replaced</text>
+  <rect x="167" y="165" width="132" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="233" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">effect on data identity</text>
+  <rect x="311" y="165" width="132" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="377" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">one reallocation</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Style tweak</text>
+  <rect x="167" y="207" width="132" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="233" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">uniform write, no React</text>
+  <rect x="311" y="207" width="132" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="377" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">effectively free</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">If a value changes every frame, it belongs in a ref — React never needs to know it moved.</text>
+</svg>
+<figcaption>The first row is where most React integrations go wrong. Camera state feels like state, and putting it in <code>useState</code> turns every pan into a full reconciliation pass that the GPU work then waits behind.</figcaption>
+</figure>
 
 There is no single "upload" call in WebGPU; the right channel depends on payload size, how often it changes, and whether you need the GPU to read it back. Choosing wrong is the most common cause of frame-time spikes during camera interaction.
 
@@ -220,6 +260,7 @@ function createDoubleBuffer(device: GPUDevice, size: number) {
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="360" fill="var(--canvas,#fbf8f2)"/>
   <!-- frame N -->
   <text x="225" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">Frame N</text>
   <rect x="105" y="78" width="240" height="64" rx="9" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
@@ -308,6 +349,48 @@ function useSpatialSnapshot(store: SpatialStore, deviceRef: React.RefObject<GPUD
 
 ## Failure Modes and Diagnostics
 
+<figure>
+<svg viewBox="0 0 734 268" role="img" aria-labelledby="rx-strict-t rx-strict-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="rx-strict-t">What Strict Mode’s double invocation does to a GPU effect</title>
+  <desc id="rx-strict-d">Two lanes compare an unguarded effect with a guarded one under React Strict Mode, which mounts, unmounts and remounts every component in development. The unguarded effect creates a device and buffers on the first mount, has its cleanup skipped or run late, then creates a second set on the remount — leaving the first set allocated and unreachable, which shows up as doubled VRAM. The guarded effect creates resources on the first mount, destroys every one of them in its cleanup, and creates a fresh set on the remount, so exactly one set is ever live.</desc>
+  <defs>
+    <marker id="rx-strict-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="734" height="268" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">STRICT MODE · MOUNT, UNMOUNT, REMOUNT</text>
+  <rect x="24" y="38" width="686" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="84" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Unguarded</text>
+  <rect x="24" y="137" width="686" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="184" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Guarded</text>
+  <rect x="111" y="46" width="177" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="200" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Mount: create resources</text>
+  <text x="200" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">device + buffers</text>
+  <rect x="322" y="46" width="177" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="410" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Unmount: no cleanup</text>
+  <text x="410" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">handles are dropped</text>
+  <rect x="533" y="46" width="177" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="622" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Remount: create again</text>
+  <text x="622" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">VRAM has doubled</text>
+  <rect x="111" y="145" width="177" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="200" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Mount: create resources</text>
+  <text x="200" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">device + buffers</text>
+  <rect x="322" y="145" width="177" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="410" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Unmount: destroy all</text>
+  <text x="410" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">every buffer.destroy()</text>
+  <rect x="533" y="145" width="177" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="622" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Remount: one live set</text>
+  <text x="622" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">VRAM is flat</text>
+  <line x1="292" y1="80" x2="316" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#rx-strict-a)"/>
+  <line x1="503" y1="80" x2="527" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#rx-strict-a)"/>
+  <line x1="292" y1="180" x2="316" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#rx-strict-a)"/>
+  <line x1="503" y1="180" x2="527" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#rx-strict-a)"/>
+  <text x="24" y="260" font-size="10.5" fill="currentColor" opacity="0.8">Watch the leak by logging total allocated bytes on every create and destroy — the number should return to its baseline.</text>
+</svg>
+<figcaption>Strict Mode is not the bug; it is the test. An effect that leaks under a double invocation leaks in production too, just more slowly — every time the component genuinely remounts.</figcaption>
+</figure>
+
 - **`GPUValidationError` on write** — `writeBuffer` offset or size is not a multiple of 4, or the write exceeds the buffer's allocated size. Cause: a typed-array layout that ignored alignment, or a buffer sized for the wrong vector type. Fix: recheck packing against the alignment rules and validate `data.byteLength + offset <= buffer.size`. Wrap dispatch regions in `device.pushErrorScope("validation")` / `popErrorScope()` during development to surface the exact call.
 - **`OperationError` on `mapAsync`** — you called `mapAsync` on a buffer still in use by an unsubmitted or in-flight command. Cause: mapping a per-frame uniform instead of using `queue.writeBuffer`, or remapping before `onSubmittedWorkDone()` resolved. Fix: route small frequent writes through the queue; for staged uploads, await the previous frame's work-done fence before remapping.
 - **Device lost** — `device.lost` resolves (GPU reset, driver crash, tab backgrounded). Every ref-held buffer is now invalid. Fix: subscribe to `device.lost`, mark the context dead, and re-run init; do not keep writing into orphaned handles. This is also the trigger to engage [fallback routing](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/browser-support-fallback-routing-strategies/) if reacquisition fails.
@@ -335,11 +418,21 @@ Use `AbortController` on the client to cancel stale hydration requests, and disc
 
 - **[Avoiding GPU buffer leaks in React Strict Mode](https://www.spatialvisualization.org/framework-integration-backend-synchronization/react-state-hydration-for-gpu-contexts/avoiding-gpu-buffer-leaks-in-react-strict-mode/)** — the idempotent `useEffect` cleanup that survives StrictMode's double-invoked effects without orphaning a `GPUBuffer` or pipeline.
 
+## Keeping renders and frames independent
+
+The deeper principle behind every pattern on this page is that a React render and a GPU frame should be able to happen without each other. A render that does not touch the GPU is free; a frame that does not re-render the tree is free; and coupling them means paying both costs whenever either one is needed.
+
+In practice that means the render path reads no GPU state and the frame path sets no React state. A component renders a canvas, some controls and whatever chrome the map needs, and none of that depends on what the GPU is currently holding. The frame path reads a mutable staging object the controls have written to, does its uploads and its passes, and returns — without calling a setter, because a setter would schedule a render, which would schedule a frame.
+
+The one place the two legitimately meet is when the GPU produces a value the interface has to display: a feature count for a legend, an identifier for a tooltip. Those should be read from a readback ring a frame or two late and pushed into React state at a deliberately low rate — a few times a second rather than sixty — because a legend that updates at 10 Hz is indistinguishable from one that updates at 60 Hz, and the difference in reconciliation work is fifty renders a second the map did not have to do.
+
 ## Where to Go Next
 
 - **[Vue wrapper patterns for spatial components](https://www.spatialvisualization.org/framework-integration-backend-synchronization/vue-wrapper-patterns-for-spatial-components/)** — the same control-plane/data-plane split expressed with `shallowRef` and the Composition API.
 - **[deck.gl layer integration with WebGPU](https://www.spatialvisualization.org/framework-integration-backend-synchronization/deckgl-layer-integration-with-webgpu/)** — binding hydrated buffers into custom layer render passes.
 - **[Memory alignment for spatial data buffers](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/memory-alignment-for-spatial-data-buffers/)** — the packing rules every hydration write depends on.
+
+The shortest summary of everything above: React owns what the user changes, the frame owns what the GPU does, and a plain mutable object is the only thing that crosses between them.
 
 ## Conclusion
 
@@ -352,5 +445,6 @@ State hydration for GPU contexts turns the impedance mismatch between a declarat
 - [deck.gl Layer Integration with WebGPU](https://www.spatialvisualization.org/framework-integration-backend-synchronization/deckgl-layer-integration-with-webgpu/)
 - [Vue Wrapper Patterns for Spatial Components](https://www.spatialvisualization.org/framework-integration-backend-synchronization/vue-wrapper-patterns-for-spatial-components/)
 - [WebGPU Compute vs Render Pipeline Fundamentals](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/webgpu-compute-vs-render-pipeline-fundamentals/)
+- [Memoizing GPU Pipelines Across React Renders](https://www.spatialvisualization.org/framework-integration-backend-synchronization/react-state-hydration-for-gpu-contexts/memoizing-gpu-pipelines-across-react-renders/) — the cache key a pipeline needs, and why useMemo is the wrong place to hold one.
 
 Up: [Framework Integration & Backend Synchronization](https://www.spatialvisualization.org/framework-integration-backend-synchronization/)

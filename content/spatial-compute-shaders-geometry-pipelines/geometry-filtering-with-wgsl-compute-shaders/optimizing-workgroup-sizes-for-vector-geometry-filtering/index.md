@@ -121,6 +121,54 @@ Run the sweep once at startup against a representative slice of the live dataset
 
 ## Parameter and configuration reference
 
+<figure>
+<svg viewBox="0 0 818 540" role="img" aria-labelledby="wg-sweep-t wg-sweep-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="wg-sweep-t">A workgroup-size sweep over the same filter kernel</title>
+  <desc id="wg-sweep-d">A bar chart of dispatch duration in microseconds against workgroup size for one filter kernel over two million primitives. At 32 invocations per workgroup the dispatch takes about 760 microseconds because too few workgroups are resident to hide memory latency. At 64 it falls to 540, at 128 to 470, and at 256 it reaches its minimum of about 448. At 512 it rises again to 505 as register pressure cuts the number of resident workgroups, and at 1024 it rises further to 690.</desc>
+  <defs>
+    <marker id="wg-sweep-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="818" height="540" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">DISPATCH DURATION BY WORKGROUP SIZE · µs</text>
+  <rect x="88.0" y="58" width="608.0" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">32</text>
+  <text x="706" y="83" font-size="11" fill="currentColor" opacity="0.9">760 µs</text>
+  <rect x="88.0" y="126" width="432.0" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">64</text>
+  <text x="530" y="151" font-size="11" fill="currentColor" opacity="0.9">540 µs</text>
+  <rect x="88.0" y="194" width="376.0" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">128</text>
+  <text x="474" y="219" font-size="11" fill="currentColor" opacity="0.9">470 µs</text>
+  <rect x="88.0" y="262" width="358.4" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="280" font-size="11.5" font-weight="700" fill="currentColor">256</text>
+  <text x="456" y="287" font-size="11" fill="currentColor" opacity="0.9">448 µs — best</text>
+  <rect x="88.0" y="330" width="404.0" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="348" font-size="11.5" font-weight="700" fill="currentColor">512</text>
+  <text x="502" y="355" font-size="11" fill="currentColor" opacity="0.9">505 µs</text>
+  <rect x="88.0" y="398" width="552.0" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="416" font-size="11.5" font-weight="700" fill="currentColor">1024</text>
+  <text x="650" y="423" font-size="11" fill="currentColor" opacity="0.9">690 µs</text>
+  <line x1="88" y1="460" x2="728" y2="460" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="88" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="248" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">200</text>
+  <text x="408" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">400</text>
+  <text x="568" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">600</text>
+  <text x="728" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">800 µs</text>
+  <rect x="88" y="499" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="105" y="508" font-size="10" fill="currentColor" opacity="0.85">best</text>
+  <rect x="156" y="499" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="173" y="508" font-size="10" fill="currentColor" opacity="0.85">near-optimal</text>
+  <rect x="263" y="499" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="280" y="508" font-size="10" fill="currentColor" opacity="0.85">acceptable</text>
+  <rect x="362" y="499" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="379" y="508" font-size="10" fill="currentColor" opacity="0.85">poor</text>
+  <text x="24" y="534" font-size="10.5" fill="currentColor" opacity="0.78">Re-run the sweep per GPU family — the band shifts with wavefront width and register file size.</text>
+</svg>
+<figcaption>The curve is shallow between 128 and 512 and steep outside it, which is the practically useful fact: any size in the middle band is fine, and the sizes worth avoiding are the extremes. Sweeping tells you where the band is on your hardware, not a single magic number.</figcaption>
+</figure>
+
 Every tunable the harness and kernel expose, with guidance for spatial filtering workloads:
 
 <div style="overflow-x:auto">
@@ -153,6 +201,7 @@ Pushing storage-buffer ceilings high enough to fit the AABB and survivor arrays 
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="760" height="470" fill="var(--canvas,#fbf8f2)"/>
   <!-- safe-floor band around the 64 column -->
   <rect x="252" y="60" width="136" height="280" fill="var(--moss,#4b8b6a)" fill-opacity="0.10"/>
   <text x="320" y="52" font-size="10.5" fill="var(--moss,#4b8b6a)" text-anchor="middle" font-weight="600">safe floor · 1 wavefront / 2 warps</text>
@@ -211,6 +260,40 @@ Pushing storage-buffer ceilings high enough to fit the AABB and survivor arrays 
 
 ## Failure modes specific to workgroup sizing
 
+<figure>
+<svg viewBox="0 0 585 234" role="img" aria-labelledby="wg-occupancy-t wg-occupancy-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="wg-occupancy-t">What each end of the sweep is actually limited by</title>
+  <desc id="wg-occupancy-d">A table of three workgroup-size regimes against what limits them and what to change. A size that is too small leaves latency unhidden because too few wavefronts are resident, and the fix is to raise the size until memory stalls overlap. A size in the middle band is bandwidth-bound, which is the healthy state, and further gains come from the data layout rather than the size. A size that is too large is limited by register pressure, because each workgroup needs more registers than the file can supply at full occupancy, and the fix is to shrink the size or reduce live variables in the kernel.</desc>
+  <defs>
+    <marker id="wg-occupancy-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="585" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">WHAT LIMITS EACH REGIME</text>
+  <text x="249" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Limited by</text>
+  <text x="405" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">What to change</text>
+  <line x1="24" y1="70" x2="483" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Too small (≤64)</text>
+  <rect x="177" y="81" width="144" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="249" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">unhidden memory latency</text>
+  <rect x="333" y="81" width="144" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="405" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">raise the size</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">The band (128–512)</text>
+  <rect x="177" y="123" width="144" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="249" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">memory bandwidth</text>
+  <rect x="333" y="123" width="144" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="405" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">change the layout</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Too large (≥1024)</text>
+  <rect x="177" y="165" width="144" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="249" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">register pressure</text>
+  <rect x="333" y="165" width="144" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="405" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">shrink, or spill less</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">Keep the size a multiple of the wavefront width — 32 on NVIDIA, 64 on AMD — or lanes idle by construction.</text>
+</svg>
+<figcaption>Being bandwidth-bound is the goal, not a problem. Once the middle row is where you are, the workgroup size has stopped being the lever and the buffer layout has become one.</figcaption>
+</figure>
+
 **Atomic contention collapse.** When most primitives pass the predicate, every invocation hits the same `atomicAdd(&out_count, …)`, serializing wavefronts and cutting effective throughput by up to ~70%. *Detection:* the sweep shows duration barely improving (or worsening) as size grows, despite more parallelism. *Fix:* replace the global atomic with a workgroup-local counter plus a single `atomicAdd` per workgroup, or move to a prefix-sum (scan) compaction for high-pass-rate datasets.
 
 **Register-file exhaustion on mobile.** A size of 256 that wins on desktop can run *slower* on an Adreno or Mali part because the predicate's live registers exceed the per-lane file, forcing the scheduler to launch fewer workgroups. *Detection:* the per-vendor sweep shows the median climbing past 128 on mobile keys. *Fix:* never ship one global constant — honour the cached per-vendor winner; cap mobile candidates at 128.
@@ -218,6 +301,8 @@ Pushing storage-buffer ceilings high enough to fit the AABB and survivor arrays 
 **Uncoalesced reads from interleaved layout.** Packing geometry as Array-of-Structures (`{x,y,z,attr}` interleaved) means lane *i* and lane *i+1* read addresses a full struct apart, scattering the cache-line fetch. *Detection:* throughput stays far below the device's memory bandwidth regardless of workgroup size. *Fix:* repack as Structure-of-Arrays so the coordinate each lane needs is contiguous.
 
 **Out-of-bounds on the padded tail.** Ceiling division always over-dispatches the final workgroup; omitting the `if (i >= arrayLength(&bounds)) return;` guard reads past the buffer and yields a `GPUValidationError` or garbage survivors. *Detection:* survivor count fluctuates run-to-run for a static dataset. *Fix:* keep the bounds guard as the first statement of the entry point.
+
+A note on how to store what the sweep finds. Do not bake the winning size into the shader source as a literal and forget it. Emit it as a WGSL override constant or a compile-time template value, keep the sweep harness in the repository next to the kernel, and re-run it whenever the kernel's register usage changes materially — adding a couple of live variables can move the optimum a whole size class, and a number chosen against a kernel that no longer exists is worse than no number at all.
 
 ## Backend / Python interop note
 
@@ -237,6 +322,8 @@ bounds.tofile("bounds.f32")  # -> upload straight into the storage buffer
 ```
 
 Reproject to a single projected CRS before computing bounds — mixing degrees and metres corrupts the predicate — and verify `bounds.nbytes == primitiveCount * 16` so the host-side stride agrees with the shader's view of the buffer. GeoParquet read via `pyarrow`/`geopandas` preserves this contiguity; a Python list-of-tuples does not, and will silently desync the alignment.
+
+One caveat about sweeping on a laptop: results measured while a discrete GPU is under thermal or power management can differ substantially from the same hardware at steady state. Run the sweep twice, discard the first run, and prefer the median of several dispatches at each size over a single reading — otherwise the winning size is really just the size that happened to be measured while the clocks were high.
 
 ## Related
 

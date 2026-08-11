@@ -26,6 +26,7 @@ A spatial compute pipeline is a directed flow of typed buffers: a Python backend
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="720" height="740" fill="var(--canvas,#fbf8f2)"/>
   <!-- lane labels -->
   <text x="20" y="22" font-size="12" letter-spacing="1.5" fill="currentColor" opacity="0.6">PYTHON BACKEND</text>
   <text x="20" y="112" font-size="12" letter-spacing="1.5" fill="currentColor" opacity="0.6">BROWSER FRONTEND · GPU</text>
@@ -90,6 +91,61 @@ The remainder of this article walks each stage in dependency order: first the bu
 
 ## Core Concept A: Pipeline Boundaries & Memory Layout
 
+<figure>
+<svg viewBox="0 0 866 278" role="img" aria-labelledby="sc-layout-t sc-layout-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="sc-layout-t">Interleaved versus split buffers for a filter kernel</title>
+  <desc id="sc-layout-d">Two byte strips share a ruler from zero to thirty-two bytes. The interleaved array-of-structures layout puts one primitive record in thirty-two contiguous bytes: minimum x, minimum y, maximum x, maximum y as four f32 values, then a packed u32 attribute word, a u32 feature id, and eight bytes of trailing padding. A predicate kernel that only reads the attribute word touches four useful bytes out of every thirty-two it pulls through the cache. The split structure-of-arrays layout gives the bounds their own sixteen-byte record and the attributes their own four-byte record in a separate buffer, so the same kernel streams attributes contiguously and reads nothing it does not need.</desc>
+  <defs>
+    <marker id="sc-layout-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="866" height="278" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">BYTE OFFSET</text>
+  <text x="133" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="221" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="309" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">8</text>
+  <text x="397" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">12</text>
+  <text x="485" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">16</text>
+  <text x="573" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">20</text>
+  <text x="661" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">24</text>
+  <text x="749" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">28</text>
+  <text x="837" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">32</text>
+  <rect x="133" y="62" width="88" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="177" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">min_x</text>
+  <rect x="221" y="62" width="88" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="265" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">min_y</text>
+  <rect x="309" y="62" width="88" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="353" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">max_x</text>
+  <rect x="397" y="62" width="88" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="441" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">max_y</text>
+  <rect x="485" y="62" width="88" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="529" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">attrs</text>
+  <rect x="573" y="62" width="88" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="617" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">f_id</text>
+  <rect x="661" y="62" width="176" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="749" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad 8 B</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">Interleaved</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">32 B · 1 buffer</text>
+  <text x="133" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">an attribute-only kernel drags 32 bytes through cache to use 4</text>
+  <rect x="133" y="172" width="88" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="177" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">min_x</text>
+  <rect x="221" y="172" width="88" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="265" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">min_y</text>
+  <rect x="309" y="172" width="88" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="353" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">max_x</text>
+  <rect x="397" y="172" width="88" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="441" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">max_y</text>
+  <rect x="485" y="172" width="88" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="529" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">attrs</text>
+  <text x="24" y="190" font-size="12" font-weight="700" fill="currentColor">Split</text>
+  <text x="24" y="207" font-size="10.5" fill="currentColor" opacity="0.8">16 B + 4 B</text>
+  <text x="133" y="248" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">bounds and attributes live in separate buffers — each read is coalesced</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.75">Bandwidth, not arithmetic, is what a spatial filter is usually short of.</text>
+</svg>
+<figcaption>The split layout is not automatically better; it is better for the kernels that read one field. A pass that tests bounds and attributes together reads both buffers anyway, and then the interleaved record wins on locality. Choose per kernel, and be willing to keep both.</figcaption>
+</figure>
+
 A production-grade spatial compute pipeline begins with strict separation between data staging, compute execution, and rendering. WebGPU enforces this through explicit `GPUBuffer` usage flags and pipeline state objects. Geometry payloads must be serialized into tightly packed, [aligned](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/memory-alignment-for-spatial-data-buffers/) structures before upload, because WGSL storage buffers impose strict rules on element stride and base offset that do not match the loose packing of typical JSON or AoS records.
 
 The buffer-usage flags determine where a buffer can travel in the pipeline and which operations are legal against it. Choosing them wrongly is the most common source of `GPUValidationError` during pipeline bring-up. The table below summarizes the usage combinations that matter for spatial data.
@@ -145,6 +201,7 @@ Frontend GIS developers must avoid implicit synchronization points such as `buff
       <path d="M5 0 L5 9" stroke="currentColor" stroke-width="2" fill="none"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="340" fill="var(--canvas,#fbf8f2)"/>
   <!-- ===== AoS ===== -->
   <text x="120" y="36" font-size="14" font-weight="600" fill="currentColor">Array of Structures (AoS) — interleaved</text>
   <g font-size="9" text-anchor="middle">
@@ -198,6 +255,41 @@ Frontend GIS developers must avoid implicit synchronization points such as `buff
 
 ## Core Concept B: Compute-Driven Geometry Processing
 
+<figure>
+<svg viewBox="0 0 868 164" role="img" aria-labelledby="sc-stages-t sc-stages-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="sc-stages-t">The four compute stages a vector tile passes through</title>
+  <desc id="sc-stages-d">Four stages run left to right. A cull pass tests each primitive against the view frustum and writes a pass or fail mask. A compact pass turns that sparse mask into a dense index list using an atomic counter. An aggregate pass bins the survivors into a density grid or accumulates centroids. A draw stage binds the compacted index list as vertex input, so the rasterizer never sees a culled primitive.</desc>
+  <defs>
+    <marker id="sc-stages-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="868" height="164" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ONE TILE · FOUR COMPUTE STAGES</text>
+  <rect x="24" y="44" width="172" height="86" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="110" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Cull</text>
+  <text x="110" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">frustum test per primitive</text>
+  <text x="110" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">writes a pass/fail mask</text>
+  <rect x="240" y="44" width="172" height="86" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="326" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Compact</text>
+  <text x="326" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">atomicAdd claims a slot</text>
+  <text x="326" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">sparse mask → dense list</text>
+  <line x1="200" y1="87" x2="234" y2="87" stroke="currentColor" stroke-width="2" marker-end="url(#sc-stages-a)"/>
+  <rect x="456" y="44" width="172" height="86" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="542" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Aggregate</text>
+  <text x="542" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">density grid · centroids</text>
+  <text x="542" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">optional per layer</text>
+  <line x1="416" y1="87" x2="450" y2="87" stroke="currentColor" stroke-width="2" marker-end="url(#sc-stages-a)"/>
+  <rect x="672" y="44" width="172" height="86" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="758" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">Draw</text>
+  <text x="758" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">compacted list as vertices</text>
+  <text x="758" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">culled work never rasterizes</text>
+  <line x1="632" y1="87" x2="666" y2="87" stroke="currentColor" stroke-width="2" marker-end="url(#sc-stages-a)"/>
+  <text x="24" y="156" font-size="10.5" fill="currentColor" opacity="0.8">All four are recorded into one command buffer; only the draw needs a render pass.</text>
+</svg>
+<figcaption>Every stage after the first reads only what the previous one kept, which is why the order matters more than the individual kernels: culling first is what makes the compaction cheap, and compacting second is what makes the draw call small.</figcaption>
+</figure>
+
 With buffers in place, the pipeline replaces JavaScript array operations with parallel WGSL evaluation. Instead of iterating over millions of features to apply bounding box culling, distance thresholds, or topological predicates, compute shaders evaluate conditions across workgroups simultaneously. The [geometry filtering reference](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/geometry-filtering-with-wgsl-compute-shaders/) develops this stage in full, showing how to implement compacted output buffers using atomic write pointers so that only valid features proceed to rasterization. By partitioning datasets with `@workgroup_size` and `global_invocation_id`, developers map spatial tiles onto the GPU's execution grid, reducing memory bandwidth pressure during heavy predicate evaluation.
 
 A representative filter kernel evaluates a viewport bounding box against per-feature extents and uses an atomic counter to compact survivors into a dense output array:
@@ -246,6 +338,7 @@ Moving aggregation logic to the GPU drastically reduces network roundtrips and c
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="900" height="400" fill="var(--canvas,#fbf8f2)"/>
   <!-- workgroup containers -->
   <g fill="var(--teal,#156a73)" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.3" stroke-dasharray="5 4">
     <rect x="64" y="96" width="346" height="270" rx="10"/>
@@ -356,11 +449,45 @@ Cross-browser behavior is the other half of robustness. Adapter limits differ wi
 
 ## Production Deployment Considerations
 
+## Choosing a primitive before choosing a kernel
+
+Most spatial work on the GPU decomposes into a very small set of parallel primitives, and picking the right one up front saves more time than tuning the kernel afterwards. A *map* applies the same arithmetic to every element independently — reprojection, predicate evaluation, colour ramp lookup — and is the easiest case, because there is no communication between invocations at all. A *reduction* collapses many elements into few, which is what a bounding-box computation or a total count is. A *scan*, or prefix sum, produces a running total and is the primitive that turns a sparse pass/fail mask into dense output. A *sort* imposes an ordering, and on spatial data that ordering is almost always a space-filling curve.
+
+The practical consequence is that a CPU algorithm rarely ports directly. A CPU quadtree build walks a tree and allocates nodes; the GPU version sorts Morton keys and then finds boundaries, which is a sort followed by a map and looks nothing like the original code. Recognising that a problem is "a sort followed by a scan" is what makes it tractable, and searching for the GPU version of a specific data structure usually is not.
+
+The cost ordering between the four is worth memorising, because it decides which passes are worth avoiding. A map costs roughly one memory read plus arithmetic per element and is bandwidth-bound. A reduction and a scan both cost a logarithmic number of passes over the data, or one pass with workgroup-level cooperation, and in practice run at a small multiple of a map. A sort is the expensive one — a radix sort over 32-bit keys is several passes over the whole array — which is why a pipeline that sorts once and reuses the ordering for several frames tends to beat one that re-sorts per frame.
+
+## Where the compute stage sits in a frame
+
+A production frame does not run compute in isolation; it interleaves it with uploads and rasterization, and the ordering constraints are what make the frame either tight or full of bubbles. The general shape that works is: record every buffer copy for newly arrived tiles first, then every compute pass, then the render passes, all into one command encoder and one submission.
+
+Putting the copies first matters because a copy recorded after a compute pass that reads the destination buffer is a read-after-write hazard the ordering guarantee will resolve in the wrong direction — the compute pass reads the old bytes, which is correct by the rules and wrong for the application. Putting all the compute passes together matters less for correctness and more for the driver: consecutive compute passes avoid the state thrash of switching between compute and raster pipelines several times in a frame.
+
+The one thing that must not appear anywhere in that sequence is a buffer map. `mapAsync` resolves when the GPU has finished with the buffer, so awaiting it inside the frame turns the whole pipeline synchronous. Results that the CPU genuinely needs — a picked feature id, a cluster count for a legend — should be read from a ring of readback buffers written two or three frames earlier, which costs staleness the user cannot perceive and saves a stall they can.
+
+## Validation while a kernel is under development
+
+Spatial compute kernels fail quietly more often than they fail loudly, because out-of-bounds reads return zero and out-of-bounds writes are dropped. Three habits catch most of it before it reaches a map.
+
+The first is to keep a small CPU reference implementation of every kernel and a fixture of a few thousand records, and to compare the two outputs element by element in a test. It is slow and it does not need to be fast; it needs to run in CI. The second is to write the element count into the output buffer alongside the data, so a mismatch between what the kernel thinks it processed and what the host thinks it dispatched shows up as a number rather than as missing geometry. The third is to run development builds inside `device.pushErrorScope("validation")` around every resource creation and submission, and to log the scope's result — a validation error names the binding and the reason, which is the difference between a five-minute fix and an afternoon.
+
+Error scopes are cheap enough to leave enabled in a staging build and expensive enough to remove in production, so gate them on a build flag rather than deleting them once a kernel works.
+
 Deploying spatial compute pipelines at scale is governed by three budgets: frame time, VRAM, and CPU/GPU synchronization. For interactive maps targeting 60 fps, the entire compute-plus-render cycle must complete within roughly 16 ms; compute-heavy passes such as clustering should therefore be amortized across frames using the asynchronous dispatch patterns above rather than run to completion in a single frame. Timestamp queries (where the `timestamp-query` feature is available) give per-pass GPU timings so the budget can be measured rather than guessed.
 
 VRAM is the hard ceiling on dataset size. Tracking buffer allocations against the adapter's `maxBufferSize` and total VRAM, and tiling large layers by viewport or zoom level, keeps a session from triggering an out-of-memory device loss. The dispatch-tuning details — workgroup occupancy, 16-byte offset alignment, and minimizing divergent branching — are collected in the [optimization flags for compute dispatches](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/optimization-flags-for-compute-dispatches/) reference, and a well-tuned pipeline commonly reaches 2–5× the throughput of a naive one on sparse or irregularly distributed features.
 
 Synchronization is the subtlest budget. Read-back via `mapAsync` stalls the pipeline whenever it is awaited inside a frame; confine it to explicit export actions, double-buffer any buffer that must be both written by compute and read by the CPU, and rely on intra-submission pass ordering for the compute-to-render handoff instead of manual fences. As browser vendors converge on next-generation graphics APIs and the WebGPU specification stabilizes subgroup operations and larger storage limits, pipelines built around strict memory alignment, explicit synchronization, and modular WGSL composition will remain performant and portable across the evolving ecosystem.
+
+## What does not belong on the GPU
+
+It is worth closing with the negative space, because a section like this can read as an argument that everything should move to a compute pass. Three categories genuinely should not.
+
+Anything inherently sequential is the first. Label placement with collision resolution, route finding along a network, and topology repair all depend on the result of the previous decision, and a GPU that can run ten thousand lanes in parallel has nothing to offer a problem that can only run one. The GPU version of these is usually a reformulation rather than a port, and if the reformulation is not obvious the CPU version is the right answer.
+
+Anything whose result the CPU needs immediately is the second. A hit test under the cursor, a feature id for a tooltip, a count for a legend the user is watching — each of these costs a readback, and a readback inside the frame is a synchronisation point that costs more than any amount of parallel arithmetic saved. If the answer must be known this frame, compute it on the CPU on the subset that matters.
+
+Anything small is the third, and it is the one people get wrong most often. A dispatch has fixed overhead in the tens of microseconds, so a kernel over four hundred elements spends nearly all its time on the pass rather than the work. The threshold moves with hardware, but the shape of the rule does not: below a few thousand elements, measure before assuming the GPU wins.
 
 ## Explore the Geometry Pipeline References
 
@@ -371,6 +498,7 @@ Each stage of the pipeline above has a dedicated, implementation-level reference
 - [Spatial Aggregation in GPU Memory](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/spatial-aggregation-in-gpu-memory/) — parallel reduction passes for zonal statistics, attribute summation, and spatial joins using workgroup-shared memory.
 - [Optimization Flags for Compute Dispatches](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/optimization-flags-for-compute-dispatches/) — pipeline descriptor tuning, offset alignment, workgroup occupancy, and branch-divergence control for measurable throughput gains.
 - [WGSL Spatial Algorithms on the GPU](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/wgsl-spatial-algorithms-on-the-gpu/) — parallel quadtree construction, on-GPU viewport culling, and stream-compaction LOD built as WGSL compute kernels.
+- **[GPU sorting and prefix sums for spatial data](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/gpu-sorting-and-prefix-sums-for-spatial-data/)** — the scan that turns a mask into offsets and the Morton sort that turns scattered points into locality; almost every algorithm here is built from the two.
 
 ## Related
 

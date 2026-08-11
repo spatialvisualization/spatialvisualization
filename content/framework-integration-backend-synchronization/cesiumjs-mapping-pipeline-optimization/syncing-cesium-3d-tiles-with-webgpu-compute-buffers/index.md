@@ -20,6 +20,7 @@ The specific sub-problem here is the hand-off boundary: a Cesium 3D Tile arrives
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="920" height="520" fill="var(--canvas,#fbf8f2)"/>
   <!-- server: Python packer -->
   <rect x="30" y="44" width="250" height="92" rx="12" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
   <text x="155" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">Python tile packer</text>
@@ -61,8 +62,8 @@ The specific sub-problem here is the hand-off boundary: a Cesium 3D Tile arrives
   <!-- UBO -> compute -->
   <line x1="300" y1="338" x2="264" y2="350" stroke="currentColor" stroke-width="1.5" marker-end="url(#sync-arrow)"/>
   <!-- compute -> double buffer -->
-  <line x1="260" y1="356" x2="318" y2="356" stroke="currentColor" stroke-width="2" marker-end="url(#sync-arrow)"/>
-  <text x="291" y="344" text-anchor="middle" font-size="10" fill="var(--ink-soft)">lod_indices</text>
+  <line x1="260" y1="400" x2="462" y2="400" stroke="currentColor" stroke-width="2" marker-end="url(#sync-arrow)"/>
+  <text x="361" y="392" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">lod_indices</text>
   <!-- double-buffered output -->
   <rect x="470" y="296" width="180" height="120" rx="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
   <text x="560" y="320" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Double-buffered output</text>
@@ -203,6 +204,56 @@ LOD distance bands are evaluated against the view-space position $\lVert M \cdot
 
 ## Parameter and configuration reference
 
+<figure>
+<svg viewBox="0 0 556 525" role="img" aria-labelledby="cst-order-t cst-order-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cst-order-t">The per-frame ordering the hand-off depends on</title>
+  <desc id="cst-order-d">Five ordered operations inside one command encoder. First write the transform uniform, so the dispatch reads this frame’s camera. Second copy the newly decoded tile bytes from the staging buffer into the device-local storage buffer. Third dispatch the level-of-detail compute pass, which now reads both the fresh transform and the fresh vertices. Fourth submit the encoder. Fifth, and only after onSubmittedWorkDone resolves, allow the CPU to recycle the staging buffer and evict the source tile.</desc>
+  <defs>
+    <marker id="cst-order-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="556" height="525" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">PER-FRAME ORDER · ONE ENCODER</text>
+  <circle cx="36" cy="78" r="12" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.6"/>
+  <text x="36" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="207" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="162" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Write the transform uniform</text>
+  <text x="162" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">queue.writeBuffer</text>
+  <text x="291" y="82" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">this frame’s camera</text>
+  <circle cx="36" cy="174" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="139" width="207" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="162" y="165" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Copy staging → storage</text>
+  <text x="162" y="187" text-anchor="middle" font-size="10.5" fill="var(--ink)">copyBufferToBuffer</text>
+  <text x="291" y="178" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">256-byte aligned offsets</text>
+  <line x1="161" y1="115" x2="161" y2="133" stroke="currentColor" stroke-width="2" marker-end="url(#cst-order-a)"/>
+  <circle cx="36" cy="268" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="272" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="234" width="207" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="162" y="260" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Dispatch the LOD pass</text>
+  <text x="162" y="282" text-anchor="middle" font-size="10.5" fill="var(--ink)">reads fresh transform + vertices</text>
+  <text x="291" y="272" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">ordering is guaranteed here</text>
+  <line x1="161" y1="210" x2="161" y2="228" stroke="currentColor" stroke-width="2" marker-end="url(#cst-order-a)"/>
+  <circle cx="36" cy="364" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="368" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">4</text>
+  <rect x="58" y="329" width="207" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="162" y="355" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Submit</text>
+  <text x="162" y="377" text-anchor="middle" font-size="10.5" fill="var(--ink)">one command buffer</text>
+  <text x="291" y="368" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">nothing has been read back</text>
+  <line x1="161" y1="305" x2="161" y2="323" stroke="currentColor" stroke-width="2" marker-end="url(#cst-order-a)"/>
+  <circle cx="36" cy="458" r="12" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.6"/>
+  <text x="36" y="462" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">5</text>
+  <rect x="58" y="424" width="207" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="162" y="450" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Recycle after the fence</text>
+  <text x="162" y="472" text-anchor="middle" font-size="10.5" fill="var(--ink)">await onSubmittedWorkDone</text>
+  <text x="291" y="462" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">only now may the CPU evict</text>
+  <line x1="161" y1="400" x2="161" y2="418" stroke="currentColor" stroke-width="2" marker-end="url(#cst-order-a)"/>
+  <text x="24" y="513" font-size="10.5" fill="currentColor" opacity="0.78">If the staging buffer is recycled before the fence, the corruption appears in whichever tile arrived next.</text>
+</svg>
+<figcaption>Steps one to four are recorded, not executed, and their ordering is enforced by the queue. Step five is the only genuine synchronisation, and skipping it is what turns a tile eviction into corrupted geometry.</figcaption>
+</figure>
+
 <div style="overflow-x:auto">
 
 | Value | Where | Default / used | Spatial-workload guidance |
@@ -219,6 +270,51 @@ LOD distance bands are evaluated against the view-space position $\lVert M \cdot
 </div>
 
 ## Failure modes specific to this sub-topic
+
+<figure>
+<svg viewBox="0 0 872 278" role="img" aria-labelledby="cst-align-t cst-align-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="cst-align-t">Why the copy offset has to be a multiple of 256</title>
+  <desc id="cst-align-d">Two strips show a staging buffer region. In the first, three decoded tiles are packed back to back at their natural sizes, so the second tile starts at byte 336 and the third at 592 — neither is a multiple of 256, and copyBufferToBuffer rejects both offsets. In the second, each tile is padded up to the next 256-byte boundary, so the tiles begin at 0, 512 and 1024. The padding costs a few hundred bytes per tile and makes every copy legal.</desc>
+  <defs>
+    <marker id="cst-align-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="872" height="278" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">256-BYTE UNIT</text>
+  <text x="138" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">0</text>
+  <text x="256" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">1</text>
+  <text x="374" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">2</text>
+  <text x="492" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">3</text>
+  <text x="610" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">4</text>
+  <text x="728" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">5</text>
+  <text x="846" y="50" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">6</text>
+  <rect x="138" y="62" width="153" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="215" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">tile A</text>
+  <rect x="291" y="62" width="118" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="350" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">tile B</text>
+  <rect x="409" y="62" width="165" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="492" y="93" text-anchor="middle" font-size="10.5" fill="var(--ink)">tile C</text>
+  <text x="24" y="80" font-size="12" font-weight="700" fill="currentColor">Packed</text>
+  <text x="24" y="97" font-size="10.5" fill="currentColor" opacity="0.8">offsets rejected</text>
+  <text x="138" y="138" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">tile B starts at 336 and tile C at 592 — neither is a multiple of 256</text>
+  <rect x="138" y="172" width="153" height="52" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="215" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">tile A</text>
+  <rect x="291" y="172" width="83" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="333" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad</text>
+  <rect x="374" y="172" width="118" height="52" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="433" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">tile B</text>
+  <rect x="492" y="172" width="118" height="52" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="551" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">pad</text>
+  <rect x="610" y="172" width="165" height="52" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="693" y="203" text-anchor="middle" font-size="10.5" fill="var(--ink)">tile C</text>
+  <text x="24" y="190" font-size="12" font-weight="700" fill="currentColor">Padded</text>
+  <text x="24" y="207" font-size="10.5" fill="currentColor" opacity="0.8">offsets legal</text>
+  <text x="138" y="248" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">tiles begin at 0, 512 and 1024 — every copy offset is legal</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.75">Round the slot size up once at allocation rather than checking alignment per copy.</text>
+</svg>
+<figcaption>The rounding waste is a few hundred bytes per tile and buys a guarantee: any tile can be copied from any slot without the host recomputing whether that particular offset happens to be legal.</figcaption>
+</figure>
 
 - **Second-vertex corruption from a `vec3` stride.** Packing positions as 12-byte `vec3<f32>` while the shader reads `array<vec4<f32>>` shifts every record after the first; coordinates fold together with no validation error. *Detection:* geometry looks sheared, first vertex correct. *Fix:* pack `vec4` records (16 bytes) on both sides, per the alignment reference.
 - **Stale LOD indices (read-after-write hazard).** Reusing a single output buffer means the render pass can sample indices the next compute pass is mid-overwrite. *Detection:* LOD popping or flicker correlated with camera motion. *Fix:* the `lodA`/`lodB` double-buffer keyed on `frameParity`, so the consumer reads last frame's stable buffer.
@@ -252,6 +348,8 @@ def pack_tile_payload(positions, w_lane):
 ```
 
 When the source is GeoParquet or an Arrow `RecordBatch`, order the schema so the four lanes are contiguous `float32` columns and convert with a zero-copy view rather than a per-column repack — the same byte-parity discipline that lets `queue.writeBuffer` or the staging copy land the upload without a host-side rebuild.
+
+A final word on tile identity. Every buffer slot in the staging ring should carry the tile key it currently holds, not just its byte range, and the compute pass should read that key rather than assuming slot order matches load order. Tiles arrive out of order over HTTP/2 routinely, and a pipeline that assumes otherwise renders the right geometry in the wrong place — which is much harder to spot than rendering nothing at all.
 
 ## Related
 

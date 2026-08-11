@@ -93,6 +93,7 @@ A few choices are load-bearing for spatial data specifically:
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="760" height="472" fill="var(--canvas,#fbf8f2)"/>
   <!-- polygon body -->
   <polygon points="180,120 380,90 520,180 440,300 260,340 140,240"
            fill="var(--teal,#156a73)" fill-opacity="0.10"
@@ -205,6 +206,41 @@ Every tunable in the kernel and dispatch, with spatial-workload guidance:
 
 ## Optimization: Branch Divergence and Bounding-Box Pre-Filtering
 
+<figure>
+<svg viewBox="0 0 892 268" role="img" aria-labelledby="pip-cost-t pip-cost-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="pip-cost-t">What a bounding-box pre-filter removes from the ray cast</title>
+  <desc id="pip-cost-d">A bar chart of relative work per point for a point-in-polygon test against a polygon with 480 edges. Without a pre-filter, every point runs the full ray cast across all 480 edges. With an axis-aligned bounding-box pre-filter, roughly 86 percent of points fail the box test in four comparisons and never enter the loop, so the average work per point falls to about 71 edge tests — a bounding-box rejection plus the full cast for the 14 percent that survive.</desc>
+  <defs>
+    <marker id="pip-cost-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="892" height="268" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">AVERAGE EDGE TESTS PER POINT</text>
+  <rect x="162.0" y="58" width="590.8" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">No pre-filter</text>
+  <text x="763" y="83" font-size="11" fill="currentColor" opacity="0.9">480 edges</text>
+  <rect x="162.0" y="126" width="4.9" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <rect x="166.9" y="126" width="82.5" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Bounding box first</text>
+  <text x="259" y="151" font-size="11" fill="currentColor" opacity="0.9">≈71 edges</text>
+  <line x1="162" y1="188" x2="802" y2="188" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="162" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="322" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">130</text>
+  <text x="482" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">260</text>
+  <text x="642" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">390</text>
+  <text x="802" y="206" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">520 tests</text>
+  <rect x="162" y="227" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="179" y="236" font-size="10" fill="currentColor" opacity="0.85">box test</text>
+  <rect x="248" y="227" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="265" y="236" font-size="10" fill="currentColor" opacity="0.85">ray cast on survivors</text>
+  <rect x="395" y="227" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="412" y="236" font-size="10" fill="currentColor" opacity="0.85">ray cast on everything</text>
+  <text x="24" y="262" font-size="10.5" fill="currentColor" opacity="0.78">Ratios depend on how much of the bounding box the polygon fills — a long diagonal river reject less.</text>
+</svg>
+<figcaption>The pre-filter is four comparisons and it removes most of the work, but the deeper win is uniformity: with the box test first, whole wavefronts fail together and exit together, instead of a handful of lanes dragging the rest through the edge loop.</figcaption>
+</figure>
+
 The crossing-number test is branch-heavy, and divergent branches stall SIMD lanes: within a wavefront, lanes that take the `intersect` branch wait for lanes that do not. Three mitigations matter most for polygon clustering:
 
 - **Bounding-box pre-filter.** Store each polygon's axis-aligned bounding box alongside its offset, and reject points outside the box before entering the edge loop. For sparse point distributions this removes the large majority of expensive per-edge work and is the single highest-leverage optimization. Tuning the workgroup shape around this kind of early-out predicate is the same problem covered in [optimizing workgroup sizes for vector geometry filtering](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/geometry-filtering-with-wgsl-compute-shaders/optimizing-workgroup-sizes-for-vector-geometry-filtering/).
@@ -212,6 +248,62 @@ The crossing-number test is branch-heavy, and divergent branches stall SIMD lane
 - **Tile-parallel evaluation.** When polygons partition cleanly by tile, assign one workgroup per tile via `workgroup_id` so each group only tests the polygons that overlap its tile — see [using workgroup_id for parallel tile processing](https://www.spatialvisualization.org/spatial-compute-shaders-geometry-pipelines/optimization-flags-for-compute-dispatches/using-workgroup_id-for-parallel-tile-processing/).
 
 ## Failure Modes Specific to PIP Clustering
+
+<figure>
+<svg viewBox="0 0 573 282" role="img" aria-labelledby="pip-diverge-t pip-diverge-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="pip-diverge-t">Why lane divergence costs a whole wavefront</title>
+  <desc id="pip-diverge-d">A grid of thirty-two cells arranged in four rows of eight represents one wavefront of lanes. Five scattered cells are marked as taking the long ray-cast branch while the remaining twenty-seven fail the bounding box immediately. Because a wavefront executes in lockstep, all thirty-two lanes are held for as long as the slowest branch takes, so five active lanes cost the same as thirty-two. Sorting points by tile before dispatch groups the survivors into the same wavefronts, so most wavefronts exit early together.</desc>
+  <defs>
+    <marker id="pip-diverge-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="573" height="282" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ONE WAVEFRONT · 32 LANES</text>
+  <rect x="24" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="46" width="44" height="44" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <rect x="112" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="156" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="200" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="244" y="46" width="44" height="44" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <rect x="288" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="332" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="24" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="112" y="90" width="44" height="44" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <rect x="156" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="200" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="244" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="288" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="332" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="24" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="112" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="156" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="200" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="244" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="288" y="134" width="44" height="44" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <rect x="332" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="24" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="112" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="156" y="178" width="44" height="44" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <rect x="200" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="244" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="288" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="332" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <text x="406" y="66" font-size="10.5" fill="currentColor" opacity="0.85">32 lanes execute in lockstep</text>
+  <text x="406" y="88" font-size="10.5" fill="currentColor" opacity="0.85">5 take the long branch</text>
+  <text x="406" y="110" font-size="10.5" fill="currentColor" opacity="0.85">27 wait at the barrier</text>
+  <text x="406" y="132" font-size="10.5" fill="currentColor" opacity="0.85">cost = the slowest lane</text>
+  <rect x="24" y="243" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="41" y="252" font-size="10" fill="currentColor" opacity="0.85">inside the box — full ray cast</text>
+  <rect x="205" y="243" width="11" height="11" rx="2" fill="var(--None-soft)" stroke="var(--None)"/>
+  <text x="222" y="252" font-size="10" fill="currentColor" opacity="0.85">rejected in four comparisons</text>
+  <text x="24" y="272" font-size="10.5" fill="currentColor" opacity="0.78">This is why a spatial sort pays for itself even when it adds a pass.</text>
+</svg>
+<figcaption>Five lanes doing real work hold the other twenty-seven at the barrier, so this wavefront costs a full ray cast however few points survived. Sorting points by tile before dispatch is what turns scattered survivors into clustered ones.</figcaption>
+</figure>
 
 **Boundary precision — points exactly on an edge.** A point whose `py` equals a vertex `y` makes the `(yi > py) != (yj > py)` predicate ambiguous, so containment becomes non-deterministic and a point on a shared edge may land in zero or two bins. Detect it by diffing GPU assignments against a CPU reference and looking for points whose coordinates coincide with polygon vertices. Fix by nudging with a small epsilon (`px += 1e-6`) or, for production GIS accuracy, switching to a winding-number test that handles boundaries consistently.
 

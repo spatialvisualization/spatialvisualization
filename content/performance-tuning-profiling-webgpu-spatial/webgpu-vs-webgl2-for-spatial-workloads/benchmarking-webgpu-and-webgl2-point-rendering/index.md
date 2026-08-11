@@ -16,6 +16,49 @@ The API choice this benchmark informs is laid out in [WebGPU vs WebGL 2.0 for sp
 
 ## Runnable reference implementation
 
+<figure>
+<svg viewBox="0 0 501 430" role="img" aria-labelledby="bm-method-t bm-method-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="bm-method-t">Making the two backends comparable before timing them</title>
+  <desc id="bm-method-d">Four preparation steps that have to be identical across both backends before any measurement means anything. The dataset must be the same bytes in the same order, not regenerated per backend. The canvas size, device pixel ratio and antialiasing setting must match, because a multisampled framebuffer changes fragment cost. The camera path must be scripted and identical, not driven by hand. And the first thirty frames must be discarded, so shader compilation and buffer allocation do not land inside the measurement window.</desc>
+  <defs>
+    <marker id="bm-method-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="501" height="430" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">BEFORE TIMING ANYTHING · FOUR CONTROLS</text>
+  <circle cx="36" cy="78" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="206" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="161" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Same bytes, same order</text>
+  <text x="161" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">one dataset, both backends</text>
+  <text x="290" y="82" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">never regenerate per run</text>
+  <circle cx="36" cy="174" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="139" width="206" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="161" y="165" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Same canvas and sampling</text>
+  <text x="161" y="187" text-anchor="middle" font-size="10.5" fill="var(--ink)">size, DPR, antialias</text>
+  <text x="290" y="178" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">MSAA changes fragment cost</text>
+  <line x1="161" y1="115" x2="161" y2="133" stroke="currentColor" stroke-width="2" marker-end="url(#bm-method-a)"/>
+  <circle cx="36" cy="268" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="272" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="234" width="206" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="161" y="260" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Scripted camera path</text>
+  <text x="161" y="282" text-anchor="middle" font-size="10.5" fill="var(--ink)">deterministic, repeatable</text>
+  <text x="290" y="272" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">hand-driven runs are not comparable</text>
+  <line x1="161" y1="210" x2="161" y2="228" stroke="currentColor" stroke-width="2" marker-end="url(#bm-method-a)"/>
+  <circle cx="36" cy="364" r="12" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.6"/>
+  <text x="36" y="368" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">4</text>
+  <rect x="58" y="329" width="206" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="161" y="355" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Discard the first 30 frames</text>
+  <text x="161" y="377" text-anchor="middle" font-size="10.5" fill="var(--ink)">compile + allocate excluded</text>
+  <text x="290" y="368" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">or you are timing start-up</text>
+  <line x1="161" y1="305" x2="161" y2="323" stroke="currentColor" stroke-width="2" marker-end="url(#bm-method-a)"/>
+  <text x="24" y="418" font-size="10.5" fill="currentColor" opacity="0.78">Report the median and the 95th percentile — a mean hides exactly the stutter users notice.</text>
+</svg>
+<figcaption>Each of these has produced a published comparison that was wrong. The antialias default differs between the two context types, which alone is enough to make a fair benchmark report a two-fold difference that is entirely fragment-shading cost.</figcaption>
+</figure>
+
 The harness below acquires both backends over one canvas, uploads an identical instanced-point buffer, and times a fixed number of frames on each with GPU-side queries. It discards warm-up frames, takes the median to reject scheduler outliers, and reports GPU milliseconds per frame. Copy it, feed it a point count, and read the two medians.
 
 ```typescript
@@ -156,6 +199,40 @@ Run each backend on its own canvas (a WebGPU context and a WebGL 2.0 context can
 
 ## Parameter reference
 
+<figure>
+<svg viewBox="0 0 523 234" role="img" aria-labelledby="bm-fail-t bm-fail-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="bm-fail-t">Benchmark results that are measuring the wrong thing</title>
+  <desc id="bm-fail-d">A table of three suspicious benchmark outcomes with the likely cause and the check that confirms it. A WebGPU result that is slower at every size usually means resources are being recreated per frame, and the check is to count allocations across a run. A result where both backends are identical usually means the benchmark is bound by presentation rather than by rendering, and the check is to lower the canvas resolution and see whether anything changes. A result that swings by more than twenty percent between runs usually means the GPU clocks are not at steady state, and the check is to run twice and discard the first.</desc>
+  <defs>
+    <marker id="bm-fail-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="523" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">SUSPICIOUS RESULT · CAUSE · CHECK</text>
+  <text x="282" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Likely cause</text>
+  <text x="412" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">How to confirm</text>
+  <line x1="24" y1="70" x2="477" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">WebGPU slower everywhere</text>
+  <rect x="223" y="81" width="118" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="282" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">per-frame recreation</text>
+  <rect x="353" y="81" width="118" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="412" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">count allocations</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">both identical</text>
+  <rect x="223" y="123" width="118" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="282" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">presentation-bound</text>
+  <rect x="353" y="123" width="118" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="412" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">shrink the canvas</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">±20% between runs</text>
+  <rect x="223" y="165" width="118" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="282" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">clocks not settled</text>
+  <rect x="353" y="165" width="118" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="412" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">discard the first run</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">Publish the harness alongside the numbers, or the numbers cannot be argued with — or trusted.</text>
+</svg>
+<figcaption>A benchmark that produces a surprising result is usually measuring something other than what it claims. Each of the checks above takes a minute and settles the question before the number goes anywhere.</figcaption>
+</figure>
+
 | Parameter | Typical value | Guidance |
 | --- | --- | --- |
 | `points` (N) | 1M – 10M | Sweep it; a single N hides the crossover. Instance count equals N — one sprite per point. |
@@ -170,7 +247,39 @@ Run each backend on its own canvas (a WebGPU context and a WebGL 2.0 context can
 
 The two most consequential knobs are the sprite size and the warm-up count. A larger sprite turns the test into a fill-rate benchmark where both APIs converge on the same rasterizer; too small a warm-up leaves WebGPU's one-time pipeline compilation in the median and makes it look slower than it runs.
 
+One thing worth measuring alongside frame time, because it usually explains the result: bytes transferred to the GPU per frame. The WebGL 2.0 path re-uploads transformed vertices every frame, so its number scales with the visible point count, while the WebGPU path transforms in place and its number is close to zero once the tiles are resident. Plotting those two series next to the frame times turns the comparison from a claim about API speed into an observation about data movement, which is both more accurate and more actionable.
+
 ## Failure modes
+
+<figure>
+<svg viewBox="0 0 559 276" role="img" aria-labelledby="bm-report-t bm-report-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="bm-report-t">What a point-rendering benchmark should report</title>
+  <desc id="bm-report-d">A table of four reported statistics with what each one reveals. The median frame time reveals typical behaviour and is the headline number. The 95th percentile reveals the stutter a user actually notices, which a mean would hide entirely. Bytes uploaded per frame reveals whether the comparison is about rendering or about data movement, which is usually the real difference. And peak resident video memory reveals whether the two backends were given the same working set at all.</desc>
+  <defs>
+    <marker id="bm-report-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="559" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">WHAT TO REPORT, AND WHY</text>
+  <text x="286" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">What it reveals</text>
+  <line x1="24" y1="70" x2="371" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Median frame time</text>
+  <rect x="207" y="81" width="158" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="286" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">typical behaviour</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">95th percentile</text>
+  <rect x="207" y="123" width="158" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="286" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">the stutter users notice</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Bytes uploaded per frame</text>
+  <rect x="207" y="165" width="158" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="286" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">rendering vs data movement</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">Peak resident VRAM</text>
+  <rect x="207" y="207" width="158" height="30" rx="7" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.4"/>
+  <text x="286" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">whether the setups matched</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">A benchmark that reports only a mean frame time cannot be reasoned about — publish the distribution.</text>
+</svg>
+<figcaption>The third row usually explains the result. Most WebGPU-versus-WebGL comparisons on spatial data are really measuring how much data crosses the bus each frame, and reporting that number turns a mysterious ratio into an obvious one.</figcaption>
+</figure>
 
 - **Timing the CPU instead of the GPU.** Bracketing the draw with `performance.now()` measures command recording and queue latency, not GPU work. Detection: numbers swing with unrelated CPU load and disagree with the timestamp median. Fix: use `timestamp-query` and `EXT_disjoint_timer_query_webgl2` as shown; treat wall-clock only as a submit-latency sanity check.
 - **Ignoring `GPU_DISJOINT_EXT`.** When the WebGL 2.0 timer clock is reset mid-query — a context switch or power-state change — the elapsed value is garbage. Detection: occasional absurd spikes or near-zero times. Fix: read `GPU_DISJOINT_EXT` after the query resolves and drop the sample when it is set, exactly as the poll loop does.

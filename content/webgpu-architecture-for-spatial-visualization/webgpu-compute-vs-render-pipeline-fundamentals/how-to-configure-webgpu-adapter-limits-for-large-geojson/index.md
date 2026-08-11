@@ -20,6 +20,7 @@ The precise sub-problem here is negotiating `requiredLimits` at device creation 
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="800" height="612" fill="var(--canvas,#fbf8f2)"/>
   <!-- connectors (drawn first, under boxes) -->
   <g stroke="currentColor" stroke-width="1.6" fill="none">
     <line x1="240" y1="70" x2="240" y2="94" marker-end="url(#lim-arr)"/>
@@ -108,6 +109,52 @@ The precise sub-problem here is negotiating `requiredLimits` at device creation 
 </svg>
 
 ## Runnable reference implementation
+
+<figure>
+<svg viewBox="0 0 547 498" role="img" aria-labelledby="lim-chunk-t lim-chunk-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="lim-chunk-t">Deriving a chunk size from the bindable range</title>
+  <desc id="lim-chunk-d">Four numbered steps derive a safe chunk size. Step one reads the adapter ceiling for maxStorageBufferBindingSize rather than assuming the 128 mebibyte spec floor. Step two divides that bindable byte count by the per-vertex stride, eight bytes for an interleaved vec2 of longitude and latitude, to get a raw row count. Step three rounds that row count down to an exact multiple of the workgroup size so no dispatch runs a partial tail. Step four multiplies back to bytes and allocates, leaving headroom so a single device loss does not evict the whole scene.</desc>
+  <defs>
+    <marker id="lim-chunk-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="547" height="498" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">CHUNK DERIVATION · BYTES TO ROWS TO WORKGROUPS</text>
+  <circle cx="36" cy="87" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="91" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="260" height="86" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="188" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Read the adapter ceiling</text>
+  <text x="188" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">adapter.limits</text>
+  <text x="188" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">maxStorageBufferBindingSize</text>
+  <text x="344" y="91" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">never assume the 128 MiB floor</text>
+  <circle cx="36" cy="199" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="156" width="260" height="86" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="188" y="182" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Divide by the vertex stride</text>
+  <text x="188" y="204" text-anchor="middle" font-size="10.5" fill="var(--ink)">8 B for interleaved vec2&lt;f32&gt;</text>
+  <text x="188" y="221" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">16 B once z is carried</text>
+  <text x="344" y="203" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">stride is a layout decision</text>
+  <line x1="188" y1="132" x2="188" y2="150" stroke="currentColor" stroke-width="2" marker-end="url(#lim-chunk-a)"/>
+  <circle cx="36" cy="311" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="315" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="268" width="260" height="86" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="188" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Round down to a workgroup multiple</text>
+  <text x="188" y="316" text-anchor="middle" font-size="10.5" fill="var(--ink)">floor(rows / 256) * 256</text>
+  <text x="344" y="315" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">no partial tail dispatch</text>
+  <line x1="188" y1="244" x2="188" y2="262" stroke="currentColor" stroke-width="2" marker-end="url(#lim-chunk-a)"/>
+  <circle cx="36" cy="423" r="12" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.6"/>
+  <text x="36" y="427" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">4</text>
+  <rect x="58" y="380" width="260" height="86" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="188" y="406" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Allocate and keep headroom</text>
+  <text x="188" y="428" text-anchor="middle" font-size="10.5" fill="var(--ink)">chunkRows * strideBytes</text>
+  <text x="188" y="445" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">one chunk per buffer</text>
+  <text x="344" y="427" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">device loss evicts one chunk</text>
+  <line x1="188" y1="356" x2="188" y2="374" stroke="currentColor" stroke-width="2" marker-end="url(#lim-chunk-a)"/>
+  <text x="24" y="486" font-size="10.5" fill="currentColor" opacity="0.78">A chunk that is legal but not a workgroup multiple still runs — it just wastes part of the last dispatch.</text>
+</svg>
+<figcaption>The derivation runs in that order for a reason: the stride is fixed by the WGSL struct, the workgroup size is fixed by the kernel, and only the row count is free. Solving for rows last is what keeps every dispatch full and every binding legal.</figcaption>
+</figure>
 
 The routine below queries the adapter, clamps every requested limit to the hardware ceiling, creates the device, and then sizes the GeoJSON coordinate upload — splitting it into bindable chunks when the negotiated `maxStorageBufferBindingSize` is smaller than the dataset. It is written in TypeScript so the descriptor shapes stay checked against `@webgpu/types`; the spatial-data-specific choices are called out inline.
 
@@ -204,6 +251,46 @@ function uploadGeoChunks(
 The load-bearing detail is the two-stage clamp: `clamp()` keeps the *request* legal against `adapter.limits`, and the `datasetBytes > maxBindBytes` check validates the *result* against the data. Both matter, because a device can be granted less than requested on integrated or policy-restricted hardware, and a chunking strategy keyed off the requested number rather than the negotiated one will allocate buffers the device still refuses to bind.
 
 ## Parameter and configuration reference
+
+<figure>
+<svg viewBox="0 0 878 336" role="img" aria-labelledby="lim-ceil-t lim-ceil-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="lim-ceil-t">Spec floor, typical hardware ceiling, and what to request</title>
+  <desc id="lim-ceil-d">A bar chart in mebibytes comparing three values for a single storage buffer binding. The WebGPU specification guarantees only 128 mebibytes on every conformant device. A typical discrete desktop adapter reports a ceiling nearer 2048 mebibytes, though integrated parts sit far lower. The value this page recommends requesting, 256 mebibytes, is drawn between them: comfortably above the floor so a continental tile binds in one piece, and far below the ceiling so the request does not fail on modest hardware.</desc>
+  <defs>
+    <marker id="lim-ceil-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="878" height="336" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ONE STORAGE BUFFER BINDING · MiB</text>
+  <rect x="148.0" y="58" width="40.0" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Spec floor</text>
+  <text x="24" y="92" font-size="11.5" font-weight="700" fill="currentColor">guaranteed</text>
+  <text x="198" y="83" font-size="11" fill="currentColor" opacity="0.9">128 MiB</text>
+  <rect x="148.0" y="126" width="80.0" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Requested here</text>
+  <text x="24" y="160" font-size="11.5" font-weight="700" fill="currentColor">portable</text>
+  <text x="238" y="151" font-size="11" fill="currentColor" opacity="0.9">256 MiB</text>
+  <rect x="148.0" y="194" width="640.0" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Discrete ceiling</text>
+  <text x="24" y="228" font-size="11.5" font-weight="700" fill="currentColor">reported</text>
+  <text x="798" y="219" font-size="11" fill="currentColor" opacity="0.9">2048 MiB</text>
+  <line x1="148" y1="256" x2="788" y2="256" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="148" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="308" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">512</text>
+  <text x="468" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">1024</text>
+  <text x="628" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">1536</text>
+  <text x="788" y="274" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">2048 MiB</text>
+  <rect x="148" y="295" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="165" y="304" font-size="10" fill="currentColor" opacity="0.85">spec-guaranteed floor</text>
+  <rect x="299" y="295" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="316" y="304" font-size="10" fill="currentColor" opacity="0.85">the request this page makes</text>
+  <rect x="481" y="295" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="498" y="304" font-size="10" fill="currentColor" opacity="0.85">adapter ceiling</text>
+  <text x="24" y="330" font-size="10.5" fill="currentColor" opacity="0.78">An integrated GPU may report a ceiling below 256 MiB — probe, do not assume.</text>
+</svg>
+<figcaption>Requesting is not allocating, but it is a promise: the value has to clear the size of one chunk and stay under the ceiling of the weakest device you intend to support. 256 MiB does both on every adapter tested here.</figcaption>
+</figure>
 
 Every tunable value in the routine above, with guidance for large vector workloads:
 

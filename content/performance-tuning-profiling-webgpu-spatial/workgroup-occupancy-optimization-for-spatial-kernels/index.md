@@ -23,6 +23,7 @@ This area sits inside [Performance Tuning & Profiling for WebGPU Spatial Pipelin
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="920" height="430" fill="var(--canvas,#fbf8f2)"/>
   <!-- regime shading -->
   <rect x="90" y="60" width="185" height="280" fill="var(--coral,#e0644d)" fill-opacity="0.07"/>
   <rect x="275" y="60" width="290" height="280" fill="var(--teal,#156a73)" fill-opacity="0.09"/>
@@ -90,6 +91,40 @@ Before tuning occupancy for a spatial kernel, you should have:
 5. **Knowledge of the target device classes.** A size that maximizes occupancy on a 32-wide desktop NVIDIA part can under-fill a 64-wide AMD wavefront or a mobile Adreno; plan to sweep across the tiers you ship to.
 
 ## Limits and occupancy reference
+
+<figure>
+<svg viewBox="0 0 499 234" role="img" aria-labelledby="oc-limits-t oc-limits-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="oc-limits-t">The three resources that cap how many workgroups stay resident</title>
+  <desc id="oc-limits-d">A table of three per-multiprocessor resources with what each one bounds and the symptom when it is the binding constraint. The register file bounds how many invocations can be live at once, and when it binds, raising the workgroup size makes the kernel slower rather than faster. Workgroup storage bounds how many workgroups can share a multiprocessor, and when it binds, reducing the size of the shared array raises occupancy directly. The hardware workgroup slot limit bounds the count regardless of size, and when it binds, a larger workgroup size is what raises the invocation count.</desc>
+  <defs>
+    <marker id="oc-limits-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="499" height="234" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">WHAT LIMITS RESIDENCY</text>
+  <text x="241" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Bounds</text>
+  <text x="397" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Symptom when it binds</text>
+  <line x1="24" y1="70" x2="475" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">Register file</text>
+  <rect x="169" y="81" width="144" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="241" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">live invocations</text>
+  <rect x="325" y="81" width="144" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="397" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">bigger size runs slower</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">Workgroup storage</text>
+  <rect x="169" y="123" width="144" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="241" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">resident workgroups</text>
+  <rect x="325" y="123" width="144" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="397" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">shrink the shared array</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">Workgroup slots</text>
+  <rect x="169" y="165" width="144" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="241" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">workgroup count</text>
+  <rect x="325" y="165" width="144" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="397" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">bigger size helps</text>
+  <text x="24" y="224" font-size="10.5" fill="currentColor" opacity="0.78">A sweep identifies which one binds: the shape of the curve differs for each.</text>
+</svg>
+<figcaption>Each of the three responds to a different change, and two of them respond in opposite directions to the same one. That is why occupancy tuning without knowing which resource binds is guesswork with a fifty-fifty hit rate.</figcaption>
+</figure>
 
 The limits below are the ceilings the scheduler divides against. The three `maxCompute…` values are guaranteed floors in the WebGPU specification; the physical per-compute-unit resources ($M$, $R$, $I_{\max}$) are not exposed to the browser and must be inferred by measurement.
 
@@ -268,6 +303,55 @@ async function timeDispatch(
 Run this warmed and take the median across several submissions, exactly as the [frame profiling with timestamp queries](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/frame-profiling-with-timestamp-queries/) reference prescribes — a single sample is dominated by scheduling jitter and will mislead the sizing decision.
 
 ## Memory and performance implications
+
+<figure>
+<svg viewBox="0 0 818 540" role="img" aria-labelledby="oc-curve-t oc-curve-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="oc-curve-t">Occupancy against workgroup size for one spatial kernel</title>
+  <desc id="oc-curve-d">A bar chart showing the percentage of the hardware’s maximum resident invocations achieved at each workgroup size for a kernel using 34 registers per invocation. At 32 invocations per workgroup occupancy reaches 25 percent, limited by the workgroup slot count rather than by registers. At 64 it reaches 50 percent, at 128 it reaches 75 percent and at 256 it peaks at 88 percent. At 512 it falls to 56 percent and at 1024 to 31 percent, because the register file can no longer hold that many live invocations.</desc>
+  <defs>
+    <marker id="oc-curve-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="818" height="540" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">ACHIEVED OCCUPANCY BY WORKGROUP SIZE · %</text>
+  <rect x="88.0" y="58" width="160.0" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">32</text>
+  <text x="258" y="83" font-size="11" fill="currentColor" opacity="0.9">25% — slot-limited</text>
+  <rect x="88.0" y="126" width="320.0" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">64</text>
+  <text x="418" y="151" font-size="11" fill="currentColor" opacity="0.9">50%</text>
+  <rect x="88.0" y="194" width="480.0" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">128</text>
+  <text x="578" y="219" font-size="11" fill="currentColor" opacity="0.9">75%</text>
+  <rect x="88.0" y="262" width="563.2" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="280" font-size="11.5" font-weight="700" fill="currentColor">256</text>
+  <text x="661" y="287" font-size="11" fill="currentColor" opacity="0.9">88% — peak</text>
+  <rect x="88.0" y="330" width="358.4" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="348" font-size="11.5" font-weight="700" fill="currentColor">512</text>
+  <text x="456" y="355" font-size="11" fill="currentColor" opacity="0.9">56% — register-limited</text>
+  <rect x="88.0" y="398" width="198.4" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="416" font-size="11.5" font-weight="700" fill="currentColor">1024</text>
+  <text x="296" y="423" font-size="11" fill="currentColor" opacity="0.9">31% — register-limited</text>
+  <line x1="88" y1="460" x2="728" y2="460" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="88" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="216" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">20</text>
+  <text x="344" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">40</text>
+  <text x="472" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">60</text>
+  <text x="600" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">80</text>
+  <text x="728" y="478" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">100 %</text>
+  <rect x="88" y="499" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="105" y="508" font-size="10" fill="currentColor" opacity="0.85">peak</text>
+  <rect x="158" y="499" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="175" y="508" font-size="10" fill="currentColor" opacity="0.85">good</text>
+  <rect x="228" y="499" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="245" y="508" font-size="10" fill="currentColor" opacity="0.85">acceptable</text>
+  <rect x="327" y="499" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="344" y="508" font-size="10" fill="currentColor" opacity="0.85">limited</text>
+  <text x="24" y="534" font-size="10.5" fill="currentColor" opacity="0.78">Occupancy is a means, not an end — a kernel at 60% occupancy that reads coalesced beats one at 90% that does not.</text>
+</svg>
+<figcaption>The curve has two different explanations on its two sides, which is the useful part: below the peak the kernel is short of workgroups, above it the kernel is short of registers, and the fix for one makes the other worse.</figcaption>
+</figure>
 
 Occupancy is a latency-hiding mechanism, so its payoff is proportional to how memory-bound the kernel already is. For a spatial scatter that reads one `vec2<f32>` and does a single `atomicAdd`, the arithmetic intensity is near zero and residency is almost everything: going from 25% to 90% occupancy on such a kernel can nearly triple throughput. For a projection kernel doing a dozen transcendental operations per point, the ALUs are busy enough to hide their own reads, and pushing occupancy past the point where latency is covered buys nothing — the extra residency competes for the same execution ports. The practical rule is to raise occupancy only until the timestamp curve flattens, then stop; beyond the knee you are trading register file and shared memory for throughput you cannot use.
 

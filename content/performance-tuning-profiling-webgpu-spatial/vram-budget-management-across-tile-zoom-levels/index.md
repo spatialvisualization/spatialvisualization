@@ -23,6 +23,7 @@ This is one stage of [Performance Tuning & Profiling for WebGPU Spatial Pipeline
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="940" height="420" fill="var(--canvas,#fbf8f2)"/>
   <!-- stage connectors -->
   <g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#vbm-arr)">
     <line x1="228" y1="210" x2="256" y2="210"/>
@@ -149,6 +150,61 @@ The fields and limits below govern every buffer the tile cache holds and every e
 These tables scroll horizontally on narrow viewports. For authoritative wording on buffer limits, usage flags, and the destroy lifecycle, consult the [W3C WebGPU specification](https://www.w3.org/TR/webgpu/) and the [`GPUBuffer.destroy()` reference on MDN](https://developer.mozilla.org/en-US/docs/Web/API/GPUBuffer/destroy).
 
 ## Implementation walkthrough
+
+<figure>
+<svg viewBox="0 0 840 472" role="img" aria-labelledby="vb-pyramid-t vb-pyramid-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="vb-pyramid-t">Resident bytes per zoom level for one viewport</title>
+  <desc id="vb-pyramid-d">A bar chart in mebibytes showing what each zoom level contributes to resident video memory for one viewport of a vector basemap plus an overlay. Zoom 10 holds 6 tiles at 34 mebibytes, zoom 11 holds 12 tiles at 61, zoom 12 holds 20 tiles at 96, zoom 13 holds 36 tiles at 158, and zoom 14 holds 64 tiles at 271. A dashed marker at 512 mebibytes marks the budget; keeping five levels resident already commits 620 mebibytes and exceeds it.</desc>
+  <defs>
+    <marker id="vb-pyramid-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="840" height="472" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">RESIDENT MiB BY ZOOM LEVEL</text>
+  <line x1="695" y1="40" x2="695" y2="384" stroke="var(--coral)" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text x="695" y="32" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.85">VRAM budget</text>
+  <rect x="110.0" y="58" width="38.9" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="76" font-size="11.5" font-weight="700" fill="currentColor">Zoom 10</text>
+  <text x="24" y="92" font-size="11.5" font-weight="700" fill="currentColor">6 tiles</text>
+  <text x="159" y="83" font-size="11" fill="currentColor" opacity="0.9">34 MiB</text>
+  <rect x="110.0" y="126" width="69.7" height="42" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.5"/>
+  <text x="24" y="144" font-size="11.5" font-weight="700" fill="currentColor">Zoom 11</text>
+  <text x="24" y="160" font-size="11.5" font-weight="700" fill="currentColor">12 tiles</text>
+  <text x="190" y="151" font-size="11" fill="currentColor" opacity="0.9">61 MiB</text>
+  <rect x="110.0" y="194" width="109.7" height="42" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="24" y="212" font-size="11.5" font-weight="700" fill="currentColor">Zoom 12</text>
+  <text x="24" y="228" font-size="11.5" font-weight="700" fill="currentColor">20 tiles</text>
+  <text x="230" y="219" font-size="11" fill="currentColor" opacity="0.9">96 MiB</text>
+  <rect x="110.0" y="262" width="180.6" height="42" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.5"/>
+  <text x="24" y="280" font-size="11.5" font-weight="700" fill="currentColor">Zoom 13</text>
+  <text x="24" y="296" font-size="11.5" font-weight="700" fill="currentColor">36 tiles</text>
+  <text x="301" y="287" font-size="11" fill="currentColor" opacity="0.9">158 MiB</text>
+  <rect x="110.0" y="330" width="309.7" height="42" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.5"/>
+  <text x="24" y="348" font-size="11.5" font-weight="700" fill="currentColor">Zoom 14</text>
+  <text x="24" y="364" font-size="11.5" font-weight="700" fill="currentColor">64 tiles</text>
+  <text x="430" y="355" font-size="11" fill="currentColor" opacity="0.9">271 MiB</text>
+  <line x1="110" y1="392" x2="750" y2="392" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>
+  <text x="110" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">0</text>
+  <text x="201" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">80</text>
+  <text x="293" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">160</text>
+  <text x="384" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">240</text>
+  <text x="476" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">320</text>
+  <text x="567" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">400</text>
+  <text x="659" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">480</text>
+  <text x="750" y="410" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.7">560 MiB</text>
+  <rect x="110" y="431" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="127" y="440" font-size="10" fill="currentColor" opacity="0.85">cheap to keep</text>
+  <rect x="224" y="431" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="241" y="440" font-size="10" fill="currentColor" opacity="0.85">worth keeping</text>
+  <rect x="337" y="431" width="11" height="11" rx="2" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="354" y="440" font-size="10" fill="currentColor" opacity="0.85">keep one</text>
+  <rect x="427" y="431" width="11" height="11" rx="2" fill="var(--coral-soft)" stroke="var(--coral)"/>
+  <text x="444" y="440" font-size="10" fill="currentColor" opacity="0.85">evict first</text>
+  <text x="24" y="466" font-size="10.5" fill="currentColor" opacity="0.78">Coarse levels are cheap insurance; the deepest level is where eviction has to happen.</text>
+</svg>
+<figcaption>The cost roughly doubles per level, so the deepest level resident dominates every shallower one combined. That is the argument for keeping the coarse levels — they are nearly free and they are what the map falls back to during a zoom-out.</figcaption>
+</figure>
 
 The budget is a loop wrapped around ordinary tile rendering: estimate the ceiling once, admit tiles on demand as the camera moves, mark each drawn tile as recently used, and when the resident total crosses the high watermark evict from the least-recently-used end until it drops below the low watermark. Freed buffers are recycled through a pool rather than destroyed and reallocated at pan cadence.
 
@@ -327,6 +383,67 @@ The eviction policy's own cost is a sort over the resident set when the high wat
 
 ## Failure modes and diagnostics
 
+<figure>
+<svg viewBox="0 0 546 326" role="img" aria-labelledby="vb-evict-t vb-evict-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="vb-evict-t">Which tiles a distance-and-zoom eviction policy keeps</title>
+  <desc id="vb-evict-d">A seven by five grid of tiles around a viewport. Six tiles inside the viewport are marked as pinned and never evicted. Ten tiles in the ring immediately around it are marked as kept, because a small pan will need them. The remaining nineteen tiles, further away, are marked as evictable and are released first when the budget is exceeded. Eviction proceeds outward from the viewport and, within a ring, from the deepest zoom level first.</desc>
+  <defs>
+    <marker id="vb-evict-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="546" height="326" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">EVICTION ORDER · OUTWARD FROM THE VIEWPORT</text>
+  <rect x="24" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="112" y="46" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="156" y="46" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="200" y="46" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="244" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="288" y="46" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="24" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="90" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="112" y="90" width="44" height="44" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <rect x="156" y="90" width="44" height="44" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <rect x="200" y="90" width="44" height="44" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <rect x="244" y="90" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="288" y="90" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="24" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="134" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="112" y="134" width="44" height="44" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <rect x="156" y="134" width="44" height="44" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <rect x="200" y="134" width="44" height="44" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <rect x="244" y="134" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="288" y="134" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="24" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="112" y="178" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="156" y="178" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="200" y="178" width="44" height="44" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <rect x="244" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="288" y="178" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="24" y="222" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="68" y="222" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="112" y="222" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="156" y="222" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="200" y="222" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="244" y="222" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <rect x="288" y="222" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
+  <text x="362" y="66" font-size="10.5" fill="currentColor" opacity="0.85">6 tiles pinned (visible)</text>
+  <text x="362" y="88" font-size="10.5" fill="currentColor" opacity="0.85">10 tiles kept (one ring)</text>
+  <text x="362" y="110" font-size="10.5" fill="currentColor" opacity="0.85">19 tiles evictable</text>
+  <text x="362" y="132" font-size="10.5" fill="currentColor" opacity="0.85">within a ring: deepest zoom first</text>
+  <rect x="24" y="287" width="11" height="11" rx="2" fill="var(--moss-soft)" stroke="var(--moss)"/>
+  <text x="41" y="296" font-size="10" fill="currentColor" opacity="0.85">visible — pinned</text>
+  <rect x="145" y="287" width="11" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)"/>
+  <text x="162" y="296" font-size="10" fill="currentColor" opacity="0.85">one ring out — kept</text>
+  <rect x="281" y="287" width="11" height="11" rx="2" fill="var(--None-soft)" stroke="var(--None)"/>
+  <text x="298" y="296" font-size="10" fill="currentColor" opacity="0.85">evictable</text>
+  <text x="24" y="316" font-size="10.5" fill="currentColor" opacity="0.78">Combine the two keys: distance first, then recency as the tiebreak inside a ring.</text>
+</svg>
+<figcaption>Distance from the viewport is a better eviction key than recency alone, because a tile that was used a second ago and is now four screens away will not be needed again before a tile that has never been used and is one pan away.</figcaption>
+</figure>
+
 - **Out of memory on a large tile allocation.** A dense vector tile whose vertex buffer exceeds `maxBufferSize`, or a resident set that crosses the ceiling because eviction never ran, makes `createBuffer` throw a range error or the driver reject the allocation. Detection: the throw is synchronous at `createBuffer`, or `residentBytes` climbs past the ceiling in your own accounting. Fix: split oversized tiles into multiple buffers, and run `evictToBudget` on every admit, not only on zoom change.
 - **Device lost from a TDR watchdog.** Letting the working set grow unbounded eventually forces the driver to spill or fails a large allocation mid-pan, and an oversized upload or draw can trip the OS timeout-detection-and-recovery watchdog, invalidating every buffer and pipeline at once. Detection: `device.lost` resolves with a reason string. Fix: enforce the ceiling so the resident set never balloons, cap per-frame upload volume, and recreate the device and rebuild the pool through the [browser support fallback routing strategies](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/browser-support-fallback-routing-strategies/).
 - **Use-after-destroy on an evicted tile.** Calling `GPUBuffer.destroy()` inline in the eviction loop frees a buffer a still-queued render pass reads, and the validator reports a destroyed-resource error on the next submit. Detection: a `GPUValidationError` naming a destroyed buffer, often one frame after a fast pan. Fix: defer destruction behind `queue.onSubmittedWorkDone()` as in Step 5, and never destroy a tile still in the current working set.
@@ -338,6 +455,7 @@ The eviction policy's own cost is a sort over the resident set when the high wat
 
 - [Building an LRU VRAM Cache for Tile Buffers](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/vram-budget-management-across-tile-zoom-levels/building-an-lru-vram-cache-for-tile-buffers/) — a complete, runnable cache keyed by tile id that holds `GPUBuffer`s, tracks recency in O(1), and evicts and destroys the least-recently-used tile under watermark pressure.
 - [Estimating VRAM Footprint Per Zoom Level](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/vram-budget-management-across-tile-zoom-levels/estimating-vram-footprint-per-zoom-level/) — the formulas and TypeScript that turn tiles-in-view and per-tile buffer sizes into an expected resident-bytes number for every zoom band.
+- [Compressing Vertex Attributes to Halve Tile VRAM](https://www.spatialvisualization.org/performance-tuning-profiling-webgpu-spatial/vram-budget-management-across-tile-zoom-levels/compressing-vertex-attributes-to-halve-tile-vram/) — normalised integer formats that store more precision than the source carries, in a third of the bytes.
 
 ## Related
 

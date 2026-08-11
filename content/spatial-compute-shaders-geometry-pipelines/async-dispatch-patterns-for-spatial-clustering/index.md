@@ -20,6 +20,7 @@ Clustering a few hundred thousand features per frame is the moment most browser 
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="760" height="540" fill="var(--canvas,#fbf8f2)"/>
   <!-- lifeline heads -->
   <g font-size="12.5" font-weight="600" text-anchor="middle">
     <g><rect x="22" y="18" width="146" height="42" rx="5" fill="var(--teal,#156a73)" fill-opacity="0.16" stroke="var(--teal,#156a73)" stroke-width="1.6"/><text x="95" y="44" fill="currentColor">JS main thread</text></g>
@@ -225,6 +226,7 @@ Backend teams can pre-partition datasets into spatial tiles and upload them as `
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="820" height="392" fill="var(--canvas,#fbf8f2)"/>
   <!-- column headers -->
   <g font-size="12.5" font-weight="600" text-anchor="middle">
     <g><rect x="152" y="36" width="166" height="34" rx="5" fill="var(--teal,#156a73)" fill-opacity="0.16" stroke="var(--teal,#156a73)" stroke-width="1.5"/><text x="235" y="58" fill="currentColor">filter pass</text></g>
@@ -275,6 +277,48 @@ Backend teams can pre-partition datasets into spatial tiles and upload them as `
 
 ## Memory and Performance Implications
 
+<figure>
+<svg viewBox="0 0 701 268" role="img" aria-labelledby="ad-inflight-t ad-inflight-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="ad-inflight-t">Where a frame stalls when the CPU waits on the GPU</title>
+  <desc id="ad-inflight-d">Two lanes over three frame slots compare a blocking readback with a pipelined one. In the blocking arrangement the CPU encodes frame N, then waits for the GPU to finish before it can read the cluster result, so the CPU lane sits idle for most of the frame and the GPU lane drains. In the pipelined arrangement the CPU encodes frame N while reading the result of frame N minus two from a ring of readback buffers, so neither lane ever waits: the number is two frames old and the pipeline stays full.</desc>
+  <defs>
+    <marker id="ad-inflight-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="701" height="268" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">BLOCKING vs PIPELINED READBACK</text>
+  <rect x="24" y="38" width="653" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="84" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Blocking</text>
+  <rect x="24" y="137" width="653" height="85" rx="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.28"/>
+  <text x="34" y="184" font-size="11.5" font-weight="700" fill="currentColor" opacity="0.85">Pipelined</text>
+  <rect x="102" y="46" width="169" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="186" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Encode frame N</text>
+  <text x="186" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">dispatch clusters</text>
+  <rect x="305" y="46" width="169" height="69" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="390" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Wait for the GPU</text>
+  <text x="390" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">CPU idle, queue drains</text>
+  <rect x="508" y="46" width="169" height="69" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/>
+  <text x="592" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Read, then encode N+1</text>
+  <text x="592" y="94" text-anchor="middle" font-size="10" fill="var(--ink)">a frame has been lost</text>
+  <rect x="102" y="145" width="169" height="69" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="186" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Encode frame N</text>
+  <text x="186" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">dispatch clusters</text>
+  <rect x="305" y="145" width="169" height="69" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="390" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Read frame N−2</text>
+  <text x="390" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">from the ring buffer</text>
+  <rect x="508" y="145" width="169" height="69" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="592" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Encode frame N+1</text>
+  <text x="592" y="192" text-anchor="middle" font-size="10" fill="var(--ink)">no lane ever waits</text>
+  <line x1="275" y1="80" x2="299" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#ad-inflight-a)"/>
+  <line x1="478" y1="80" x2="502" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#ad-inflight-a)"/>
+  <line x1="275" y1="180" x2="299" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#ad-inflight-a)"/>
+  <line x1="478" y1="180" x2="502" y2="180" stroke="currentColor" stroke-width="2" marker-end="url(#ad-inflight-a)"/>
+  <text x="24" y="260" font-size="10.5" fill="currentColor" opacity="0.8">Three readback buffers is the usual ring size — one being written, one in flight, one being read.</text>
+</svg>
+<figcaption>The pipelined arrangement trades freshness for throughput, and for clustering that is almost always the right trade: a cluster centroid that is two frames stale is invisible to the user, while a dropped frame is not.</figcaption>
+</figure>
+
 The dominant VRAM cost in an asynchronous clustering pipeline is double-buffering. Because the GPU may still be reading frame N's input while the CPU records frame N+1, the input and output buffers for consecutive batches cannot alias. Budget roughly `2 × (featureCount × strideBytes)` for the in-flight feature buffers plus the grid buffers. For a typical 500k-feature viewport with a 32-byte stride (a `vec4<f32>` coordinate-plus-extent record), that is ~32 MB for feature storage alone, before grid and index buffers — comfortable on discrete GPUs but worth tiling on integrated hardware where `maxStorageBufferBindingSize` is lower.
 
 Workgroup sizing of 256 invocations balances occupancy against register pressure for the scalar predicate work in the filter and bin stages; values that are not multiples of the hardware wavefront (32 on NVIDIA, 64 on AMD) waste lanes. The reduce stage is the inverse: it is bound by atomic contention on bin counters, not by occupancy, so spreading work across more workgroups can *worsen* throughput by increasing contention on hot bins. Profile both stages independently with `timestampWrites` rather than assuming a single workgroup size is optimal across the chain.
@@ -282,6 +326,22 @@ Workgroup sizing of 256 invocations balances occupancy against register pressure
 CPU/GPU transfer cost is dominated by the per-batch upload, not the readback. The readback in Step 3 moves 4 bytes; the upload moves the full tile. Streaming new geometry through pre-allocated buffers with `copyBufferToBuffer()` avoids per-frame `createBuffer()` calls, which are the most common source of allocator-driven jank in clustering pipelines. Keep buffers aligned to 16 bytes so `vec4<f32>` loads execute as single coalesced transactions; unaligned strides silently double bandwidth on AMD and NVIDIA.
 
 ## Failure Modes and Diagnostics
+
+## Deciding how much clustering work belongs in one dispatch
+
+Clustering is unusual among spatial kernels in that the amount of work is not known when the dispatch is recorded: it depends on how many points fall inside the viewport and how they distribute across cells. That makes dispatch sizing a design decision rather than an arithmetic one, and there are three workable answers.
+
+The simplest is to dispatch for the resident point count and let invocations whose points are off-screen return immediately. This wastes lanes but costs nothing to implement, and for datasets where most points are usually visible it is the right answer. The second is to run a cull pass first and dispatch the clustering pass indirectly from the survivor count, which removes the wasted lanes at the cost of an extra pass and an indirect buffer. The third, worth it only for very large datasets, is to persist the cluster assignment across frames and only re-cluster the cells the camera has actually changed — an incremental scheme that is substantially more code and substantially faster when the camera moves slowly.
+
+The middle option is the default worth reaching for. It is a single extra pass, it composes with the culling the renderer already needs, and it makes the clustering cost proportional to what is on screen rather than to what is loaded.
+
+## Cross-frame consistency and the flicker problem
+
+An asynchronous clustering pipeline that reads its results two frames late has a subtle visual consequence: the clusters drawn this frame were computed for a slightly older camera. During a slow pan that is invisible. During a fast zoom it is not — cluster bubbles lag the basemap, then snap, and the effect reads as jitter even though every individual frame is correct.
+
+The fix is not to make the pipeline synchronous. It is to transform the stale result by the delta between the camera it was computed for and the camera being drawn. Storing the view matrix alongside each cluster result and applying the difference in the vertex shader costs one extra uniform and removes the lag entirely, because the cluster positions are then drawn where they would have been had they been computed this frame.
+
+That trick has a limit: it corrects position, not membership. If the zoom changed enough that points should have joined or left a cluster, the correction cannot know. In practice that means holding the previous result during fast motion and re-clustering when the camera settles, which is exactly what a debounce on the camera-change event gives you — and it is worth measuring the settle threshold against real interaction rather than guessing it.
 
 **`GPUValidationError` on submit — buffer usage mismatch.** Recording a `copyBufferToBuffer()` from a buffer created without `COPY_SRC`, or binding a `MAP_READ` buffer as `STORAGE`, raises a validation error at submit time. Wrap the device in `device.pushErrorScope("validation")` around the recording block and `await device.popErrorScope()` after submit to capture the exact offending buffer. Always declare `GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC` together for any buffer you intend to read back.
 
@@ -292,6 +352,14 @@ CPU/GPU transfer cost is dominated by the per-batch upload, not the readback. Th
 **Atomic counter overflow — silent truncation.** When a viewport's surviving-feature count exceeds the capacity of the compacted index buffer, `atomicAdd` keeps incrementing past the array bound and writes are dropped or, worse, clobber adjacent memory. Size the index buffer to the worst-case feature count for the tile, and clamp the write with a bounds check (`if (write_pos < capacity)`) inside the WGSL kernel so overflow degrades to dropped features rather than corruption.
 
 **Frame pacing collapse — over-subscribed queue.** Submitting a new batch every rAF tick without waiting for `onSubmittedWorkDone()` lets command buffers pile up faster than the GPU drains them, growing latency until the map feels unresponsive. Cap concurrent in-flight batches (commonly two) and skip recording a new batch while the previous sequence is unresolved.
+
+## Budgeting the clustering pass against the frame
+
+A clustering pipeline that never stalls can still be too slow, and it is worth setting a budget for the pass rather than discovering its cost by watching the frame rate. A workable rule for an interactive map is that all compute work together should fit in roughly a third of the frame budget — about five milliseconds of a sixteen-millisecond frame — leaving the rest for raster work, browser compositing and the application's own JavaScript.
+
+Within that five milliseconds, clustering usually competes with culling and aggregation, so the realistic allowance for a clustering dispatch is one to two milliseconds. Measured with a timestamp query around the pass, that number tells you directly whether the current dispatch strategy is viable at the current data scale, and it converts a vague sense that the map feels heavy into a specific decision: reduce the resident point count, cull before clustering, or move to an incremental scheme.
+
+The budget is also the right place to hang an automatic degradation. When the measured pass duration exceeds its allowance for several consecutive frames, the cheapest response is to coarsen the cluster grid — fewer cells means fewer atomic operations and fewer output records — and that is a change the user reads as a stylistic choice rather than as a performance failure.
 
 ## Deeper Implementation References
 

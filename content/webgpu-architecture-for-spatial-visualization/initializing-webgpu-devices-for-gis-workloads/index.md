@@ -20,6 +20,7 @@ Initializing a WebGPU device for geospatial workloads requires more than a stand
       <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
     </marker>
   </defs>
+  <rect data-canvas="true" x="0" y="0" width="760" height="690" fill="var(--canvas,#fbf8f2)"/>
   <!-- column heading -->
   <text x="300" y="30" text-anchor="middle" font-size="12" letter-spacing="1.4" fill="currentColor" opacity="0.6">DEVICE ACQUISITION · NEGOTIATE BEFORE YOU ALLOCATE</text>
   <!-- main vertical connectors -->
@@ -111,6 +112,51 @@ The device handshake touches a small set of descriptor fields and limits, but ea
 Two non-obvious rules govern this surface. First, **a feature you do not request cannot be used**, even if the adapter supports it — enabling `timestamp-query` is opt-in per device. Second, **a limit you request must not exceed the adapter's reported maximum**, or `requestDevice()` rejects; this is why every requested limit must be intersected with `adapter.limits` before the call. The authoritative definitions live in the [WebGPU Specification](https://www.w3.org/TR/webgpu/) and the [MDN WebGPU API reference](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API).
 
 ## Implementation Walkthrough
+
+<figure>
+<svg viewBox="0 0 491 498" role="img" aria-labelledby="init-negotiate-t init-negotiate-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="init-negotiate-t">The four-stage device handshake for a GIS workload</title>
+  <desc id="init-negotiate-d">Four numbered stages. Stage one selects an adapter with a high-performance power preference and reads its feature set and limits before anything is created. Stage two intersects the features the application wants with the features the adapter actually reports, so a missing optional feature degrades instead of rejecting the device. Stage three calls requestDevice with explicit required limits, because a limit that is not requested silently keeps its conservative default and truncates large spatial buffers. Stage four installs the error scopes and the device-lost handler before the first buffer is allocated, so an allocation failure is attributable rather than silent.</desc>
+  <defs>
+    <marker id="init-negotiate-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="491" height="498" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">DEVICE HANDSHAKE · FOUR STAGES</text>
+  <circle cx="36" cy="87" r="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+  <text x="36" y="91" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">1</text>
+  <rect x="58" y="44" width="218" height="86" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text x="167" y="70" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Select the adapter</text>
+  <text x="167" y="92" text-anchor="middle" font-size="10.5" fill="var(--ink)">powerPreference: high-performance</text>
+  <text x="167" y="109" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">read features + limits</text>
+  <text x="302" y="91" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">nothing is created yet</text>
+  <circle cx="36" cy="199" r="12" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="1.6"/>
+  <text x="36" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">2</text>
+  <rect x="58" y="156" width="218" height="86" rx="10" fill="var(--violet-soft)" stroke="var(--violet)" stroke-width="2"/>
+  <text x="167" y="182" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Intersect the wanted features</text>
+  <text x="167" y="204" text-anchor="middle" font-size="10.5" fill="var(--ink)">adapter.features.has(...)</text>
+  <text x="167" y="221" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">degrade, never demand</text>
+  <text x="302" y="203" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">a missing feature must not reject</text>
+  <line x1="167" y1="132" x2="167" y2="150" stroke="currentColor" stroke-width="2" marker-end="url(#init-negotiate-a)"/>
+  <circle cx="36" cy="311" r="12" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.6"/>
+  <text x="36" y="315" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">3</text>
+  <rect x="58" y="268" width="218" height="86" rx="10" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="2"/>
+  <text x="167" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Request explicit limits</text>
+  <text x="167" y="316" text-anchor="middle" font-size="10.5" fill="var(--ink)">requiredLimits per buffer size</text>
+  <text x="302" y="315" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">unrequested means default</text>
+  <line x1="167" y1="244" x2="167" y2="262" stroke="currentColor" stroke-width="2" marker-end="url(#init-negotiate-a)"/>
+  <circle cx="36" cy="423" r="12" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.6"/>
+  <text x="36" y="427" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">4</text>
+  <rect x="58" y="380" width="218" height="86" rx="10" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="2"/>
+  <text x="167" y="406" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Install error scopes first</text>
+  <text x="167" y="428" text-anchor="middle" font-size="10.5" fill="var(--ink)">pushErrorScope + device.lost</text>
+  <text x="302" y="427" font-size="10.5" font-style="italic" fill="currentColor" opacity="0.8">before the first allocation</text>
+  <line x1="167" y1="356" x2="167" y2="374" stroke="currentColor" stroke-width="2" marker-end="url(#init-negotiate-a)"/>
+  <text x="24" y="486" font-size="10.5" fill="currentColor" opacity="0.78">Probing after device creation is too late — the limits are already fixed.</text>
+</svg>
+<figcaption>Each stage is a gate on the next, and the ordering is what makes failures legible: a rejection at stage three is a capability problem, while a failure after stage four is an allocation problem, and they need completely different responses.</figcaption>
+</figure>
 
 ### Step 1 — Adapter selection and feature negotiation
 
@@ -233,6 +279,45 @@ Coordinate precision must be preserved during upload. Avoid implicit `Float32Arr
 
 ## Memory & Performance Implications
 
+<figure>
+<svg viewBox="0 0 544 276" role="img" aria-labelledby="init-limits-t init-limits-d" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:inherit">
+  <title id="init-limits-t">Which default limits a spatial workload has to override</title>
+  <desc id="init-limits-d">A table of four device limits with their spec defaults and whether a geospatial workload typically needs to raise them. maxBufferSize defaults to 256 mebibytes and usually must be raised for continental tiles. maxStorageBufferBindingSize defaults to 128 mebibytes and usually must be raised so an index binds in one piece. maxComputeInvocationsPerWorkgroup defaults to 256 and is normally left alone. maxComputeWorkgroupsPerDimension defaults to 65535 and is normally left alone, but it caps a one-invocation-per-feature dispatch at roughly 16.7 million features.</desc>
+  <defs>
+    <marker id="init-limits-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <rect data-canvas="true" x="0" y="0" width="544" height="276" fill="var(--canvas,#fbf8f2)"/>
+  <text x="24" y="24" font-size="11" letter-spacing="1.2" fill="currentColor" opacity="0.6">DEFAULTS THAT NEED A DECISION</text>
+  <text x="340" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Spec default</text>
+  <text x="460" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Spatial workload</text>
+  <line x1="24" y1="70" x2="520" y2="70" stroke="currentColor" stroke-width="1.2" opacity="0.35"/>
+  <text x="24" y="101" font-size="11.5" font-weight="700" fill="currentColor">maxBufferSize</text>
+  <rect x="286" y="81" width="108" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="340" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">256 MiB</text>
+  <rect x="406" y="81" width="108" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="460" y="101" text-anchor="middle" font-size="10.5" fill="var(--ink)">usually raise</text>
+  <text x="24" y="143" font-size="11.5" font-weight="700" fill="currentColor">maxStorageBufferBindingSize</text>
+  <rect x="286" y="123" width="108" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="340" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">128 MiB</text>
+  <rect x="406" y="123" width="108" height="30" rx="7" fill="var(--coral-soft)" stroke="var(--coral)" stroke-width="1.4"/>
+  <text x="460" y="143" text-anchor="middle" font-size="10.5" fill="var(--ink)">usually raise</text>
+  <text x="24" y="185" font-size="11.5" font-weight="700" fill="currentColor">maxComputeInvocationsPerWorkgroup</text>
+  <rect x="286" y="165" width="108" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="340" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">256</text>
+  <rect x="406" y="165" width="108" height="30" rx="7" fill="var(--moss-soft)" stroke="var(--moss)" stroke-width="1.4"/>
+  <text x="460" y="185" text-anchor="middle" font-size="10.5" fill="var(--ink)">leave alone</text>
+  <text x="24" y="227" font-size="11.5" font-weight="700" fill="currentColor">maxComputeWorkgroupsPerDimension</text>
+  <rect x="286" y="207" width="108" height="30" rx="7" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="1.4"/>
+  <text x="340" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">65,535</text>
+  <rect x="406" y="207" width="108" height="30" rx="7" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.4"/>
+  <text x="460" y="227" text-anchor="middle" font-size="10.5" fill="var(--ink)">watch, rarely raise</text>
+  <text x="24" y="266" font-size="10.5" fill="currentColor" opacity="0.78">Every raised limit narrows the set of devices that will grant you a device at all.</text>
+</svg>
+<figcaption>Only the first two are routinely wrong for geospatial data. The last row is the one that surprises people: at one invocation per feature and a workgroup size of 256, the default already covers roughly 16.7 million features in a single dispatch — past that, the dataset has to be chunked whatever the buffer limits say.</figcaption>
+</figure>
+
 The numbers you put into `requiredLimits` are budget commitments, not free wishes. Requesting `maxBufferSize: 1 GiB` does not allocate a gigabyte, but it does signal that your application intends to create allocations of that size — and on a 4 GB integrated GPU shared with the compositor, a single 1 GiB storage buffer plus its staging copy can exhaust the eviction headroom and trigger a `device.lost`. Budget VRAM per tile zoom level: a 512×512 RGBA8 basemap tile is 1 MiB uncompressed, so a 5×5 visible grid with two zoom levels of pre-fetch is roughly 50 MiB before geometry, before depth, and before the staging duplicates that exist transiently during upload.
 
 Three transfer-cost patterns dominate spatial initialization. First, **staging duplication**: every `MAP_WRITE`/`COPY_SRC` buffer is a short-lived second copy of the data, so destroy staging buffers (or reuse a ring of them) immediately after `submit`. Second, **upload batching**: a continental dataset uploaded as one `writeBuffer`/`copyBufferToBuffer` is far cheaper than thousands of per-feature writes, because each submission carries fixed queue overhead. Third, **workgroup sizing**: a `maxComputeWorkgroupSizeX` of 256 is the portable sweet spot for reprojection and culling kernels — large enough to hide memory latency over coordinate arrays, small enough to keep occupancy high across both discrete and integrated GPUs. Sizing a kernel against the *adapter's* reported maximum rather than a hard-coded 256 lets a discrete GPU run wider workgroups while still falling back gracefully on mobile.
@@ -245,15 +330,27 @@ which is why the kernel must guard against `global_invocation_id.x >= N` — the
 
 ## Failure Modes & Diagnostics
 
+## Negotiating once, for the whole session
+
+Device negotiation is a start-up cost, and treating it as one changes how the rest of the application is written. Everything the handshake learns — the granted feature set, the granted limits, the adapter's vendor and architecture strings — should be captured in a single immutable capability record that the rest of the code reads instead of re-querying. That record is what a tile cache consults to decide its byte budget, what the profiler consults to decide whether timestamp queries exist, and what the layer system consults to decide whether a compute path is available at all.
+
+The alternative — scattering `device.features.has(...)` checks through the render loop — is slower and, worse, invites the checks to disagree. A layer that tests for a feature every frame and a cache that tested once at start-up can end up on different sides of the same question after a device is lost and re-acquired with a different adapter, which produces a map that renders half its layers.
+
+Re-acquisition is the reason the record has to be rebuilt rather than patched. A lost device is not guaranteed to come back with the same adapter: a laptop that switched from discrete to integrated graphics on battery will hand back a device with materially lower limits, and every buffer size derived from the old record is now wrong. Making the capability record the single input to every sizing decision means the recovery path is one function — build the record, then rebuild everything downstream of it — rather than an audit of every allocation site in the codebase.
+
 - **`OperationError` from `requestDevice()`.** Cause: a requested feature is absent from `adapter.features`, or a requested limit exceeds `adapter.limits`. Diagnosis: log the intersection of requested versus available features and limits. Fix: filter features and clamp limits (steps 1–2) before the call.
 - **`null` adapter.** Cause: `navigator.gpu` exists but no conformant adapter was granted — common in headless CI, locked-down enterprise GPU policies, or blocklisted drivers. Fix: route to the [fallback strategy](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/browser-support-fallback-routing-strategies/) rather than throwing; the user still needs a map.
 - **`GPUValidationError` on buffer or bind-group creation.** Cause: an allocation whose size or offset violates the 256-byte dynamic-offset or 16-byte struct-member alignment, or a buffer that omits a required `usage` flag. Diagnosis: it surfaces through the `uncapturederror` handler with the offending buffer's size in the message. Fix: pad with `alignTo` and audit `usage` flags against every pass the buffer participates in.
 - **`device.lost` with reason `'unknown'`.** Cause: driver timeout (a compute pass exceeding the watchdog) or VRAM eviction under a too-aggressive `maxBufferSize` budget. Fix: split oversized dispatches across multiple submissions and re-run the full acquire-and-negotiate sequence on loss, as the `device.lost` handler above does.
 - **Silent coordinate corruption with no error.** Cause: an implicit `f32`→`f16` downcast, or a struct stride mismatch between the JS-side layout and the WGSL definition. Diagnosis: no validation error fires — only the rendered geometry is wrong. Fix: verify byte strides manually and disable `shader-f16` paths for precision-sensitive coordinate math.
 
+A last practical point about vendor strings. `adapter.info` exposes vendor, architecture, device and description fields, and it is tempting to branch on them — to special-case a driver known to mishandle a particular buffer size. Resist it as a default. Browsers deliberately blur these values, they change with driver updates, and a branch written against one architecture string quietly stops matching a year later. Use them for telemetry, so a support ticket carries the hardware it came from, and gate behaviour on measured limits and features instead. The one legitimate exception is a documented, reproducible driver bug, and that branch deserves a comment naming the bug and a date to re-test it.
+
 ## In this section
 
 - [Setting Up WebGPU Device Polling for GIS Apps](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/initializing-webgpu-devices-for-gis-workloads/setting-up-webgpu-device-polling-for-gis-apps/) — bounded retry orchestration and readiness gating for adapter and device acquisition under driver load.
+- [Handling Device Lost and Recreating GIS Resources](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/initializing-webgpu-devices-for-gis-workloads/handling-device-lost-and-recreating-gis-resources/) — reading the loss reason, rebuilding from a capability record, and the one case that must not be retried.
+- [Requesting Optional Features for Spatial Workloads](https://www.spatialvisualization.org/webgpu-architecture-for-spatial-visualization/initializing-webgpu-devices-for-gis-workloads/requesting-optional-features-for-spatial-workloads/) — intersecting a wish list with the adapter, and why an unsupported feature rejects the device outright.
 
 ## Related
 
